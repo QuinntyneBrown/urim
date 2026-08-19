@@ -1,0 +1,61 @@
+@startuml
+title UML sequence behaviour — Mark absent and respin
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam defaultFontName Arial
+skinparam ArrowColor #344054
+actor "Organizer" as organizer
+box "Frontend — Raffle SPA" #E0F2FE
+  participant "DrawStage" as stage
+  participant "EntrantPool" as pool
+  participant "useEventHub" as hubhook
+  participant "apiClient" as client
+end box
+box "Backend — Raffle API" #D1FADF
+  participant "PinEndpointFilter" as pin
+  participant "AttendeeEndpoints" as attendeeep
+  participant "DrawEndpoints" as drawep
+  participant "EventHub" as hub
+end box
+box "Backend — Application and Domain" #ECFDF3
+  participant "Attendee" as attendee
+end box
+box "Backend — Infrastructure" #FFF4E5
+  participant "RaffleDbContext" as ctx
+  database "Raffle database" as db
+end box
+
+organizer -> stage : Press "Draw again"
+stage -> client : Mark the revealed candidate absent
+client -> pin : POST /api/attendees/{id}/absent with X-Event-Pin
+pin -> attendeeep : Forward the validated request
+attendeeep -> ctx : Load the attendee by id
+ctx -> db : SELECT attendee
+db --> ctx : Row
+ctx --> attendeeep : Attendee
+attendeeep -> attendee : Set Status = Absent; record no Draw row (L2-015)
+attendee --> attendeeep : State updated
+attendeeep -> ctx : SaveChanges
+ctx -> db : UPDATE Attendee
+db --> ctx : Commit
+ctx --> attendeeep : Saved
+attendeeep -> hub : Publish attendeeAbsent to the organizers group
+hub --> hubhook : attendeeAbsent event
+hubhook -> pool : Remove the attendee from the displayed drum
+attendeeep --> client : 204 No Content
+client --> stage : Absent marking complete
+stage -> client : Request a new draw for the same prize (L2-015)
+client -> pin : POST /api/prizes/{id}/draw with X-Event-Pin
+pin -> drawep : Forward the validated request
+alt No eligible attendee remains
+  drawep --> client : 409 ProblemDetails, pool empty
+  client --> stage : Pool-empty result
+  stage --> organizer : Show the pool-empty state (L2-015)
+else Eligible attendees remain
+  drawep --> client : 200 new candidate, selected per L2-012
+  client --> stage : New candidate
+  stage -> stage : Enter drawing state; cycle and reveal (L2-013)
+  stage --> organizer : Reveal the new candidate
+end
+@enduml

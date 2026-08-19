@@ -1,0 +1,55 @@
+@startuml
+' --- shared skin header ---
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontName Arial
+skinparam ArrowColor #344054
+skinparam class {
+  BorderColor #344054
+  FontColor #101828
+  BackgroundColor #F9FAFB
+}
+' --------------------------
+title Class structure — Redraw for an absent winner
+
+package "Raffle API" {
+  enum AttendeeStatus {
+    Active
+    Absent
+    Winner
+  }
+  class Attendee {
+    +Guid Id
+    +string Name
+    +string PhoneNumber
+    +string Background
+    +DateTimeOffset JoinedAt
+    +AttendeeStatus Status
+  }
+  class AttendeeEndpoints {
+    +{static} MarkAbsent(attendeeId: Guid, db: RaffleDbContext, hub: IHubContext<EventHub>): IResult
+  }
+  class EventHub {
+  }
+  class RaffleDbContext {
+    +DbSet<Attendee> Attendees
+  }
+}
+
+package "Raffle SPA" {
+  class DrawStage {
+    +redrawAbsent(): void
+  }
+  class apiClient {
+    +markAbsent(attendeeId: string): Promise<void>
+    +draw(prizeId: string): Promise<DrawCandidate>
+  }
+}
+
+AttendeeEndpoints --> RaffleDbContext : updates status
+AttendeeEndpoints ..> EventHub : broadcasts via IHubContext
+Attendee --> AttendeeStatus : has
+DrawStage ..> apiClient : calls
+apiClient ..> AttendeeEndpoints : POST /api/attendees/{id}/absent
+@enduml

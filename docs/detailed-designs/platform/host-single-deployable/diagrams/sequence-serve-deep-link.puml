@@ -1,0 +1,51 @@
+@startuml
+title UML sequence behaviour — Serve a deep link to /draw
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam defaultFontName Arial
+skinparam ArrowColor #344054
+skinparam rectangle {
+  BorderColor #344054
+  FontColor #101828
+}
+skinparam package {
+  BorderColor #667085
+  FontColor #101828
+  BackgroundColor #F9FAFB
+}
+actor "Organizer" as organizer
+box "Frontend — Raffle SPA" #E0F2FE
+  participant "Browser" as browser
+  participant "DrawPage" as page
+  participant "apiClient" as client
+end box
+box "Backend — Raffle API" #D1FADF
+  participant "Static file middleware" as statics
+  participant "SPA fallback route" as fallback
+  participant "DrawEndpoints" as drawEp
+  participant "EventHub" as hub
+end box
+box "Backend — Infrastructure" #FFF4E5
+  participant "RaffleDbContext" as ctx
+  database "Raffle database" as db
+end box
+organizer -> browser : Open deep link /draw
+browser -> statics : GET /draw
+statics -> fallback : No static file matches
+fallback --> browser : 200 index.html — L2-001 SPA fallback routing
+browser -> statics : GET script and style assets
+statics --> browser : Production build files
+browser -> page : Boot SPA; router renders /draw
+page -> client : Fetch initial state
+client -> drawEp : GET /api/prizes (X-Event-Pin header)
+drawEp -> ctx : Query prizes
+ctx -> db : SELECT
+db --> ctx : Rows
+ctx --> drawEp : Entities
+drawEp --> client : 200 JSON from the same process — L2-001
+client --> page : Initial state
+page -> hub : Negotiate SignalR connection at /hub/events
+hub --> page : Connection established by the same process — L2-001
+page --> organizer : Draw view rendered
+@enduml

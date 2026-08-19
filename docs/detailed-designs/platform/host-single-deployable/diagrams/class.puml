@@ -1,0 +1,91 @@
+@startuml
+' --- shared skin header ---
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontName Arial
+skinparam ArrowColor #344054
+skinparam class {
+  BorderColor #344054
+  FontColor #101828
+  BackgroundColor #F9FAFB
+}
+' --------------------------
+title Class structure — Host a single deployable
+
+class Program {
+  +{static} Main(args: string[]): void
+}
+
+class RaffleDbContext {
+  +DbSet<Attendee> Attendees
+  +DbSet<Prize> Prizes
+  +DbSet<Draw> Draws
+  #OnModelCreating(builder: ModelBuilder): void
+}
+
+class Attendee {
+  +Guid Id
+  +string Name
+  +string PhoneNumber
+  +string Background
+  +DateTimeOffset JoinedAt
+  +AttendeeStatus Status
+}
+
+enum AttendeeStatus {
+  Active
+  Absent
+  Winner
+}
+
+class Prize {
+  +Guid Id
+  +string Name
+  +string? Description
+  +DateTimeOffset CreatedAt
+}
+
+class Draw {
+  +Guid Id
+  +Guid PrizeId
+  +Guid AttendeeId
+  +DateTimeOffset ConfirmedAt
+}
+
+class AttendeeEndpoints {
+  +{static} Map(app: IEndpointRouteBuilder): void
+}
+class PrizeEndpoints {
+  +{static} Map(app: IEndpointRouteBuilder): void
+}
+class DrawEndpoints {
+  +{static} Map(app: IEndpointRouteBuilder): void
+}
+class PinEndpoints {
+  +{static} Map(app: IEndpointRouteBuilder): void
+}
+class EventHub {
+  +JoinOrganizers(pin: string): Task<bool>
+}
+
+Program *-- AttendeeEndpoints : maps
+Program *-- PrizeEndpoints : maps
+Program *-- DrawEndpoints : maps
+Program *-- PinEndpoints : maps
+Program *-- EventHub : maps at /hub/events
+Program ..> RaffleDbContext : migrates at startup
+AttendeeEndpoints ..> RaffleDbContext : uses directly (L2-030)
+PrizeEndpoints ..> RaffleDbContext : uses directly (L2-030)
+DrawEndpoints ..> RaffleDbContext : uses directly (L2-030)
+RaffleDbContext "1" --> "*" Attendee : Attendees
+RaffleDbContext "1" --> "*" Prize : Prizes
+RaffleDbContext "1" --> "*" Draw : Draws
+Attendee --> AttendeeStatus : has
+Draw --> Prize : PrizeId (unique index)
+Draw --> Attendee : AttendeeId
+
+note bottom of RaffleDbContext
+  Unique indexes: Attendee.PhoneNumber, Draw.PrizeId (L2-002)
+end note
+@enduml

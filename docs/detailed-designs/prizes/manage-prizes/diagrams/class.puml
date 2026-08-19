@@ -1,0 +1,74 @@
+@startuml
+' --- shared skin header ---
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontName Arial
+skinparam ArrowColor #344054
+skinparam class {
+  BorderColor #344054
+  FontColor #101828
+  BackgroundColor #F9FAFB
+}
+' --------------------------
+title Class structure — Manage prizes
+
+class Prize {
+  +Guid Id
+  +string Name
+  +string? Description
+  +DateTimeOffset CreatedAt
+}
+
+class Draw {
+  +Guid Id
+  +Guid PrizeId
+  +Guid AttendeeId
+  +DateTimeOffset ConfirmedAt
+}
+
+class Attendee {
+  +Guid Id
+  +string Name
+  +string PhoneNumber
+  +string Background
+  +DateTimeOffset JoinedAt
+  +AttendeeStatus Status
+}
+
+class PinEndpointFilter {
+  +InvokeAsync(context: EndpointFilterInvocationContext, next: EndpointFilterDelegate): ValueTask<object?>
+}
+
+class PrizeEndpoints <<static>> {
+  {static} +MapPrizeEndpoints(app: IEndpointRouteBuilder): void
+}
+
+class RaffleDbContext {
+  +DbSet<Prize> Prizes
+  +DbSet<Draw> Draws
+  +DbSet<Attendee> Attendees
+  +SaveChangesAsync(): Task<int>
+}
+
+class EventHub {
+}
+
+note right of EventHub
+  Client-bound event (L2-018):
+  prizeChanged — organizers group
+end note
+
+note bottom of Draw
+  Unique index on PrizeId:
+  at most one draw record per prize
+end note
+
+PrizeEndpoints ..> PinEndpointFilter : guarded by
+PrizeEndpoints --> RaffleDbContext : uses directly (L2-030)
+PrizeEndpoints ..> EventHub : publishes via IHubContext
+RaffleDbContext "1" --> "*" Prize : persists
+RaffleDbContext "1" --> "*" Draw : persists
+Draw "0..1" --> "1" Prize : awards
+Draw "*" --> "1" Attendee : names winner
+@enduml

@@ -1,0 +1,36 @@
+@startuml
+!include <C4/C4_Component>
+LAYOUT_WITH_LEGEND()
+title Components — Join the raffle
+
+Person(attendee, "Attendee", "Joins from a personal phone")
+
+Container_Boundary(spa, "Raffle SPA") {
+  Component(joinpage, "JoinPage", "React route", "Owns the /join experience; swaps the form for the confirmation")
+  Component(joinform, "JoinForm", "React component", "Collects name, phone, and background; trims and validates client-side")
+  Component(joinconf, "JoinConfirmation", "React component", "Greets the attendee by name and shows the live entrant count")
+  Component(apiclient, "apiClient", "fetch wrapper", "Builds typed requests to /api")
+  Component(usehub, "useEventHub", "React hook", "Maintains the SignalR connection and delivers hub events")
+}
+
+Container_Boundary(api, "Raffle API") {
+  Component(endpoints, "AttendeeEndpoints", "Minimal API endpoint group", "POST /api/attendees and GET /api/count")
+  Component(phone, "PhoneNumber", "Static helper", "Normalize(string) reduces a phone value to digits with one optional leading +")
+  Component(dbcontext, "RaffleDbContext", "EF Core DbContext", "Direct data access; no repository layer (L2-030)")
+  Component(hub, "EventHub", "SignalR hub", "Broadcasts entrantCountChanged to all clients and attendeeJoined to organizers")
+}
+
+ComponentDb(db, "Raffle database", "SQL Server", "Attendee rows; unique index on PhoneNumber (L2-029)")
+
+Rel(attendee, joinform, "Submits name, phone, background")
+Rel(joinpage, joinform, "Hosts")
+Rel(joinpage, joinconf, "Shows after a 201 response")
+Rel(joinform, apiclient, "Submits the entry via")
+Rel(apiclient, endpoints, "POST /api/attendees", "JSON/HTTPS")
+Rel(endpoints, phone, "Normalizes the phone number with")
+Rel(endpoints, dbcontext, "Adds the Attendee via")
+Rel(dbcontext, db, "INSERT", "SQL")
+Rel(endpoints, hub, "Publishes broadcasts through", "IHubContext")
+Rel(hub, usehub, "entrantCountChanged(count)", "SignalR")
+Rel(usehub, joinconf, "Updates the displayed count in")
+@enduml

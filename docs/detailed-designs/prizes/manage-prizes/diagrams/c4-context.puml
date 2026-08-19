@@ -1,0 +1,11 @@
+@startuml
+!include <C4/C4_Context>
+LAYOUT_WITH_LEGEND()
+title System Context — Manage prizes
+
+Person(organizer, "Organizer", "Volunteer or emcee curating the prize table from /admin")
+System(raffle, "FaithTech Raffle", "Single-deployable web application that runs the event raffle")
+
+Rel(organizer, raffle, "Creates, updates, deletes, and lists prizes using", "HTTPS via /admin")
+Rel(raffle, organizer, "Pushes prize changes to every organizer device", "SignalR")
+@enduml

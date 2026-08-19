@@ -1,0 +1,22 @@
+@startuml
+!include <C4/C4_Component>
+LAYOUT_WITH_LEGEND()
+title Components — Unlock organizer access
+
+Container_Boundary(spa, "Raffle SPA") {
+  Component(gate, "PinGate", "React component", "Shows the unlock screen until a verified PIN exists for the session (L2-020)")
+  Component(client, "apiClient", "fetch wrapper", "Stores the PIN in sessionStorage; adds X-Event-Pin to every request")
+}
+Container_Boundary(api, "Raffle API") {
+  Component(pinEp, "PinEndpoints", "Minimal API group", "POST /api/pin/verify — public, throttled")
+  Component(filter, "PinEndpointFilter", "Endpoint filter", "Constant-time PIN check on every organizer endpoint (L2-020)")
+  Component(limiter, "PinAttemptLimiter", "In-memory service", "Counts failures per IP; 10 in 5 minutes yields 429 (L2-021)")
+  Component(config, "Configuration", "appsettings / environment", "Sole source of the event PIN (L2-020)")
+}
+Rel(gate, client, "Verifies and stores the PIN via")
+Rel(client, pinEp, "POST /api/pin/verify", "JSON/HTTPS")
+Rel(client, filter, "Sends X-Event-Pin with each gated request", "HTTP header")
+Rel(pinEp, limiter, "Checks, records, and resets attempts")
+Rel(pinEp, config, "Reads the configured PIN")
+Rel(filter, config, "Reads the configured PIN")
+@enduml

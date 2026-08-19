@@ -1,0 +1,54 @@
+@startuml
+title UML sequence behaviour — Run a draw
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam defaultFontName Arial
+skinparam ArrowColor #344054
+actor "Organizer" as organizer
+box "Frontend — Raffle SPA" #E0F2FE
+  participant "DrawStage" as stage
+  participant "WebGpuFx" as fx
+  participant "apiClient" as client
+end box
+box "Backend — Raffle API" #D1FADF
+  participant "PinEndpointFilter" as pin
+  participant "DrawEndpoints" as endpoints
+end box
+box "Backend — Application and Domain" #ECFDF3
+  participant "WinnerSelector" as selector
+end box
+box "Backend — Infrastructure" #FFF4E5
+  participant "RaffleDbContext" as ctx
+  database "Raffle database" as db
+end box
+
+organizer -> stage : Press "Draw a name"
+stage -> stage : Enter drawing state and disable the draw action (L2-011)
+stage -> client : Request a candidate for the selected prize
+client -> pin : POST /api/prizes/{id}/draw with X-Event-Pin
+pin -> pin : Fixed-time PIN comparison
+pin -> endpoints : Forward the validated request
+endpoints -> ctx : Query the prize and attendees with status Active
+ctx -> db : SELECT prize and eligible attendees
+db --> ctx : Rows
+ctx --> endpoints : Prize state and eligible pool
+alt Pool is empty or the prize is already won
+  endpoints --> client : 409 ProblemDetails (L2-012)
+  client --> stage : Error result
+  stage --> organizer : Show the pool-empty or prize-won state
+else Eligible pool is present
+  endpoints -> selector : Pick(eligible) using RandomNumberGenerator.GetInt32 (L2-012, L2-028)
+  selector --> endpoints : Candidate attendee
+  endpoints --> client : 200 candidate id, name, background; no phone number (L2-012)
+  client --> stage : Candidate
+  alt prefers-reduced-motion is set
+    stage -> stage : Skip cycling and reveal with a simple transition (L2-013)
+  else Motion is allowed
+    stage -> fx : setMode(drawing) starts the particle swirl (L2-013)
+    stage -> stage : Cycle names for at least 2.5 s, decelerating (L2-013)
+    stage -> fx : burst() fires the confetti at reveal (L2-013)
+  end
+  stage --> organizer : Reveal the candidate with Confirm winner and Draw again (L2-011)
+end
+@enduml

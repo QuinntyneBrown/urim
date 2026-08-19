@@ -1,0 +1,65 @@
+@startuml
+title UML sequence behaviour — Reject an invalid entry request
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam defaultFontName Arial
+skinparam ArrowColor #344054
+skinparam rectangle {
+  BorderColor #344054
+  FontColor #101828
+}
+skinparam package {
+  BorderColor #667085
+  FontColor #101828
+  BackgroundColor #F9FAFB
+}
+actor "Attendee" as attendee
+box "Frontend — Raffle SPA" #E0F2FE
+  participant "JoinPage" as page
+  participant "apiClient" as client
+end box
+box "Backend — Raffle API" #D1FADF
+  participant "Request body limit" as limit
+  participant "AttendeeEndpoints" as ep
+  participant "Exception handler" as exhandler
+end box
+box "Backend — Application and Domain" #ECFDF3
+  participant "RequestValidation" as validation
+end box
+box "Backend — Infrastructure" #FFF4E5
+  participant "RaffleDbContext" as ctx
+  database "Raffle database" as db
+end box
+attendee -> page : Submit entry form
+page -> client : postAttendee(request)
+client -> limit : POST /api/attendees
+alt body within the 10 KB limit
+  limit -> ep : Forward request
+  ep -> validation : Validate name, phone, background — L2-027
+  alt one or more fields invalid
+    validation --> ep : Per-field errors
+    ep --> client : 400 ProblemDetails naming each field — L2-023
+    client --> page : Field errors
+    page --> attendee : Inline message per field
+  else all fields valid
+    validation --> ep : Trimmed, normalized values
+    ep -> ctx : Insert attendee; log records Id only, never the phone — L2-022
+    ctx -> db : INSERT
+    db --> ctx : Row created
+    ctx --> ep : Saved
+    ep --> client : 201 Created
+    client --> page : Confirmation
+    page --> attendee : In-the-drum confirmation
+  else unhandled exception while processing
+    ep -> exhandler : Exception propagates
+    exhandler --> client : 500 generic ProblemDetails; no stack trace, SQL, or path — L2-023
+    client --> page : Generic failure
+    page --> attendee : Try-again message
+  end
+else body exceeds 10 KB
+  limit --> client : 413 rejected without processing — L2-027
+  client --> page : Request too large
+  page --> attendee : Error state
+end
+@enduml

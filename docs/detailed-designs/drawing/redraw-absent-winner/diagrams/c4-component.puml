@@ -1,0 +1,35 @@
+@startuml
+!include <C4/C4_Component>
+LAYOUT_WITH_LEGEND()
+title Components — Redraw for an absent winner
+
+Person(organizer, "Organizer", "Chooses Draw again on /draw")
+
+Container_Boundary(spa, "Raffle SPA") {
+  Component(stage, "DrawStage", "React component", "Offers Draw again; orchestrates mark-absent then respin")
+  Component(pool, "EntrantPool", "React component", "Removes the absent attendee from the displayed drum")
+  Component(apiclient, "apiClient", "TypeScript module", "Typed fetch helpers; adds the X-Event-Pin header")
+  Component(hubhook, "useEventHub", "React hook", "Subscribes to EventHub events")
+}
+Container_Boundary(api, "Raffle API") {
+  Component(pin, "PinEndpointFilter", "Endpoint filter", "Validates X-Event-Pin with a fixed-time comparison")
+  Component(attendeeep, "AttendeeEndpoints", "Minimal API endpoint group", "POST /api/attendees/{id}/absent")
+  Component(drawep, "DrawEndpoints", "Minimal API endpoint group", "POST /api/prizes/{id}/draw serves the respin")
+  Component(hub, "EventHub", "SignalR hub", "Pushes attendeeAbsent to the organizers group")
+  Component(dbctx, "RaffleDbContext", "EF Core DbContext", "Direct data access; no repository layer")
+}
+ComponentDb(db, "Raffle database", "SQL Server", "Attendee status")
+
+Rel(organizer, stage, "Chooses Draw again")
+Rel(stage, apiclient, "Marks the candidate absent, then requests a new draw")
+Rel(apiclient, pin, "POST /api/attendees/{id}/absent", "JSON/HTTPS")
+Rel(apiclient, pin, "POST /api/prizes/{id}/draw", "JSON/HTTPS")
+Rel(pin, attendeeep, "Forwards the absent request")
+Rel(pin, drawep, "Forwards the draw request")
+Rel(attendeeep, dbctx, "Sets attendee status Absent")
+Rel(drawep, dbctx, "Queries the eligible pool")
+Rel(attendeeep, hub, "Publishes attendeeAbsent via IHubContext")
+Rel(hub, hubhook, "Pushes events to", "SignalR")
+Rel(hubhook, pool, "Removes the absent attendee")
+Rel(dbctx, db, "Reads and writes", "EF Core")
+@enduml

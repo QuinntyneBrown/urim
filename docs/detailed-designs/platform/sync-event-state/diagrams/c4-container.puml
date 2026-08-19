@@ -1,0 +1,16 @@
+@startuml
+!include <C4/C4_Container>
+LAYOUT_WITH_LEGEND()
+title Containers — Sync event state
+
+Person(organizer, "Organizer", "Uses /admin and /draw on separate devices")
+System_Boundary(raffle, "FaithTech Raffle") {
+  Container(spa, "Raffle SPA", "React", "useEventHub connects, auto-reconnects, and refetches on reconnect")
+  Container(api, "Raffle API", "ASP.NET Core", "EventHub at /hub/events; endpoint groups publish through IHubContext")
+  ContainerDb(db, "Raffle database", "SQL Server", "Authoritative event state for resync")
+}
+Rel(organizer, spa, "Uses", "HTTPS")
+Rel(spa, api, "Connects to /hub/events; refetches state over /api", "WebSocket + JSON/HTTPS")
+Rel(api, spa, "Pushes organizer events to", "SignalR")
+Rel(api, db, "Reads authoritative state from and writes to", "EF Core")
+@enduml

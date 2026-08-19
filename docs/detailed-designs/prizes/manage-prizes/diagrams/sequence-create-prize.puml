@@ -1,0 +1,67 @@
+@startuml
+title UML sequence behaviour — Create a prize
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam defaultFontName Arial
+skinparam ArrowColor #344054
+skinparam rectangle {
+  BorderColor #344054
+  FontColor #101828
+}
+skinparam package {
+  BorderColor #667085
+  FontColor #101828
+  BackgroundColor #F9FAFB
+}
+actor "Organizer" as organizer
+box "Frontend — Raffle SPA" #E0F2FE
+  participant "PrizeForm" as form
+  participant "PrizeList" as list
+  participant "apiClient" as client
+end box
+box "Backend — Raffle API" #D1FADF
+  participant "PinEndpointFilter" as filter
+  participant "PrizeEndpoints" as endpoints
+  participant "EventHub" as hub
+end box
+box "Backend — Application and Domain" #ECFDF3
+  participant "Prize entity" as entity
+end box
+box "Backend — Infrastructure" #FFF4E5
+  participant "RaffleDbContext" as ctx
+  database "Raffle database" as db
+end box
+
+organizer -> form : Enter prize name and description
+form -> form : Validate name and description client-side (L2-007)
+form -> client : Build typed create request
+client -> filter : POST /api/prizes with X-Event-Pin (JSON/HTTPS)
+filter -> filter : Constant-time PIN comparison (L2-020)
+alt PIN valid and prize valid
+  filter -> endpoints : Forward request
+  endpoints -> endpoints : Apply L2-007 server-side validation
+  endpoints -> entity : Construct Prize (CreatedAt now)
+  entity --> endpoints : New entity
+  endpoints -> ctx : Add prize and save changes
+  ctx -> db : INSERT
+  db --> ctx : Row committed
+  ctx --> endpoints : Save result
+  endpoints -> hub : Publish prizeChanged to organizers (L2-018)
+  endpoints --> client : 201 Created with the new prize
+  client --> form : Typed prize
+  form --> organizer : Confirm creation and clear the form
+  hub --> list : prizeChanged (L2-018)
+  list --> organizer : Prize appears in the list (L2-007)
+else invalid name or description (L2-007)
+  filter -> endpoints : Forward request
+  endpoints -> endpoints : Apply L2-007 server-side validation
+  endpoints --> client : 400 ProblemDetails naming the field
+  client --> form : Typed validation error
+  form --> organizer : Inline field message
+else missing or wrong PIN (L2-007)
+  filter --> client : 401 ProblemDetails, no prize created
+  client --> form : Unauthorized result
+  form --> organizer : PinGate unlock screen returns
+end
+@enduml

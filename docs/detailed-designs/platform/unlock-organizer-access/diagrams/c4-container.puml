@@ -1,0 +1,15 @@
+@startuml
+!include <C4/C4_Container>
+LAYOUT_WITH_LEGEND()
+title Containers — Unlock organizer access
+
+Person(organizer, "Organizer", "Enters the event PIN")
+System_Boundary(raffle, "FaithTech Raffle") {
+  Container(spa, "Raffle SPA", "React", "PinGate wraps AdminPage and DrawPage; apiClient adds X-Event-Pin from sessionStorage")
+  Container(api, "Raffle API", "ASP.NET Core", "POST /api/pin/verify plus PIN-gated organizer endpoints; PIN read from configuration only")
+  ContainerDb(db, "Raffle database", "SQL Server", "Organizer data reachable only through gated endpoints")
+}
+Rel(organizer, spa, "Enters the PIN and uses /admin and /draw", "HTTPS")
+Rel(spa, api, "Verifies the PIN, then calls gated endpoints", "JSON/HTTPS")
+Rel(api, db, "Reads and writes after PIN validation", "EF Core")
+@enduml

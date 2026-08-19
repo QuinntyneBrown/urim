@@ -1,0 +1,61 @@
+@startuml
+title UML sequence behaviour — Delete a prize
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam defaultFontName Arial
+skinparam ArrowColor #344054
+skinparam rectangle {
+  BorderColor #344054
+  FontColor #101828
+}
+skinparam package {
+  BorderColor #667085
+  FontColor #101828
+  BackgroundColor #F9FAFB
+}
+actor "Organizer" as organizer
+box "Frontend — Raffle SPA" #E0F2FE
+  participant "PrizeList" as list
+  participant "apiClient" as client
+end box
+box "Backend — Raffle API" #D1FADF
+  participant "PinEndpointFilter" as filter
+  participant "PrizeEndpoints" as endpoints
+  participant "EventHub" as hub
+end box
+box "Backend — Application and Domain" #ECFDF3
+  participant "Prize entity" as entity
+end box
+box "Backend — Infrastructure" #FFF4E5
+  participant "RaffleDbContext" as ctx
+  database "Raffle database" as db
+end box
+
+organizer -> list : Choose delete on a prize
+list --> organizer : Ask for one explicit confirmation (L2-009)
+organizer -> list : Confirm delete
+list -> client : Build typed delete request
+client -> filter : DELETE /api/prizes/{id} with X-Event-Pin (JSON/HTTPS)
+filter -> filter : Constant-time PIN comparison (L2-020)
+filter -> endpoints : Forward request
+endpoints -> ctx : Load prize {id} and any draw record for it
+ctx -> db : SELECT prize and draw
+db --> ctx : Rows
+ctx -> entity : Materialize tracked Prize
+ctx --> endpoints : Prize and won state
+alt prize exists and is unwon
+  endpoints -> ctx : Remove prize and save changes
+  ctx -> db : DELETE prize row
+  db --> ctx : Row deleted
+  ctx --> endpoints : Save result
+  endpoints -> hub : Publish prizeChanged to organizers (L2-018)
+  endpoints --> client : 204 No Content
+  client --> list : Typed success
+  list --> organizer : Prize removed from the list (L2-009)
+else prize already won (L2-009)
+  endpoints --> client : 409 ProblemDetails, prize and draw record remain
+  client --> list : Conflict result
+  list --> organizer : Won prize stays listed as won
+end
+@enduml

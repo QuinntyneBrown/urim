@@ -1,0 +1,70 @@
+@startuml
+title UML sequence behaviour — Enter the event PIN
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam defaultFontName Arial
+skinparam ArrowColor #344054
+skinparam rectangle {
+  BorderColor #344054
+  FontColor #101828
+}
+skinparam package {
+  BorderColor #667085
+  FontColor #101828
+  BackgroundColor #F9FAFB
+}
+actor "Organizer" as organizer
+box "Frontend — Raffle SPA" #E0F2FE
+  participant "PinGate" as gate
+  participant "apiClient" as client
+end box
+box "Backend — Raffle API" #D1FADF
+  participant "PinEndpoints" as pinEp
+  participant "PinEndpointFilter" as filter
+  participant "AttendeeEndpoints" as attendeeEp
+end box
+box "Backend — Application and Domain" #ECFDF3
+  participant "PinAttemptLimiter" as limiter
+end box
+box "Backend — Infrastructure" #FFF4E5
+  participant "Configuration" as config
+end box
+organizer -> gate : Open /admin with no PIN in the session
+gate --> organizer : Unlock screen; no organizer data fetched — L2-020
+organizer -> gate : Enter event PIN
+gate -> client : verifyPin(pin)
+client -> pinEp : POST /api/pin/verify
+pinEp -> limiter : IsThrottled(client IP)
+alt fewer than 10 failures in the 5-minute window
+  limiter --> pinEp : Attempt permitted
+  pinEp -> config : Read configured event PIN — L2-020
+  config --> pinEp : PIN value
+  pinEp -> pinEp : CryptographicOperations.FixedTimeEquals — L2-020
+  alt PIN matches
+    pinEp -> limiter : Reset(client IP) — L2-021
+    pinEp --> client : 204 No Content
+    client -> client : Store PIN in sessionStorage
+    client --> gate : Unlocked
+    gate -> client : Fetch organizer data
+    client -> filter : GET /api/pool with X-Event-Pin
+    filter -> config : Read configured event PIN
+    config --> filter : PIN value
+    filter -> filter : Constant-time check passes — L2-020
+    filter -> attendeeEp : Invoke gated endpoint
+    attendeeEp --> client : 200 organizer data
+    client --> gate : Organizer state
+    gate --> organizer : Organizer content rendered
+  else PIN does not match
+    pinEp -> limiter : RecordFailure(client IP) — L2-021
+    pinEp --> client : 401 ProblemDetails
+    client --> gate : Invalid PIN
+    gate --> organizer : Error shown; surface stays locked
+  end
+else 10 failures already inside 5 minutes
+  limiter --> pinEp : Throttled
+  pinEp --> client : 429 without evaluating the PIN — L2-021
+  client --> gate : Throttled
+  gate --> organizer : Try-again-later message
+end
+@enduml

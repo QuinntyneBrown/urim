@@ -1,0 +1,12 @@
+@startuml
+!include <C4/C4_Context>
+LAYOUT_WITH_LEGEND()
+title System Context — Redraw for an absent winner
+
+Person(organizer, "Organizer", "Marks absent winners and draws again from the /draw stage view")
+Person(attendee, "Attendee", "Raffle entrant; excluded from future draws when marked absent")
+System(raffle, "FaithTech Raffle", "Single web application: React SPA, ASP.NET Core API, SignalR hub, SQL Server database")
+
+Rel(organizer, raffle, "Marks absent winners and draws again using", "HTTPS")
+Rel(attendee, raffle, "Holds an entry in")
+@enduml

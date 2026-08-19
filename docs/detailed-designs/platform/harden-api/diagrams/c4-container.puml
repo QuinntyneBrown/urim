@@ -1,0 +1,17 @@
+@startuml
+!include <C4/C4_Container>
+LAYOUT_WITH_LEGEND()
+title Containers — Harden the API
+
+Person(attendee, "Attendee", "Submits entries")
+Person(organizer, "Organizer", "Uses the admin surface")
+System_Boundary(raffle, "FaithTech Raffle") {
+  Container(spa, "Raffle SPA", "React", "Client-side validation mirrors the server rules; renders per-field errors from ProblemDetails")
+  Container(api, "Raffle API", "ASP.NET Core", "Server-side validation on every endpoint; 10 KB body limit; ProblemDetails for all errors; logs without phone numbers")
+  ContainerDb(db, "Raffle database", "SQL Server", "Stores only validated, trimmed values")
+}
+Rel(attendee, spa, "Uses", "HTTPS")
+Rel(organizer, spa, "Uses", "HTTPS")
+Rel(spa, api, "Calls", "JSON/HTTPS")
+Rel(api, db, "Writes validated state to", "EF Core")
+@enduml

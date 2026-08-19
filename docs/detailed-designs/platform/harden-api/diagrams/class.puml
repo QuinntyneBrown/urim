@@ -1,0 +1,85 @@
+@startuml
+' --- shared skin header ---
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontName Arial
+skinparam ArrowColor #344054
+skinparam class {
+  BorderColor #344054
+  FontColor #101828
+  BackgroundColor #F9FAFB
+}
+' --------------------------
+title Class structure — Harden the API
+
+class RequestValidation {
+  +{static} ValidateJoin(request: JoinRequest): Dictionary<string, string[]>
+  +{static} ValidatePrize(request: PrizeRequest): Dictionary<string, string[]>
+}
+
+class ProblemResults {
+  +{static} Validation(errors: Dictionary<string, string[]>): IResult
+  +{static} NotFound(): IResult
+  +{static} Conflict(type: string, detail: string): IResult
+  +{static} ServerError(): IResult
+}
+
+class "Logging policy" as LoggingPolicy <<convention>> {
+  Attendee events log the Guid Id only
+  No log statement writes PhoneNumber (L2-022)
+}
+
+class JoinRequest {
+  +string Name
+  +string PhoneNumber
+  +string Background
+}
+
+class PrizeRequest {
+  +string Name
+  +string? Description
+}
+
+class AttendeeAdminDto {
+  +Guid Id
+  +string Name
+  +string PhoneNumber
+  +string Background
+  +DateTimeOffset JoinedAt
+  +AttendeeStatus Status
+}
+
+class PoolEntryDto {
+  +Guid Id
+  +string Name
+  +string Background
+}
+
+class WinnerCandidateDto {
+  +Guid Id
+  +string Name
+  +string Background
+}
+
+class AttendeeEndpoints {
+  +{static} Map(app: IEndpointRouteBuilder): void
+}
+class DrawEndpoints {
+  +{static} Map(app: IEndpointRouteBuilder): void
+}
+
+AttendeeEndpoints ..> JoinRequest : accepts
+AttendeeEndpoints ..> RequestValidation : validates with
+AttendeeEndpoints ..> ProblemResults : errors via
+AttendeeEndpoints ..> AttendeeAdminDto : returns on GET /api/attendees only
+AttendeeEndpoints ..> PoolEntryDto : returns on GET /api/pool
+DrawEndpoints ..> ProblemResults : errors via
+DrawEndpoints ..> WinnerCandidateDto : returns
+RequestValidation ..> PrizeRequest : reads
+AttendeeEndpoints ..> LoggingPolicy : follows
+
+note right of AttendeeAdminDto
+  The only response type carrying PhoneNumber (L2-022)
+end note
+@enduml

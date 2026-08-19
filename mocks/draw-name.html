@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Draw a Name — FaithTech Summer Raffle</title>
+<style>
+  /* ---------- Tokens ---------- */
+  :root {
+    --dusk-0: #100d26;          /* night sky ground */
+    --dusk-1: #1a1440;          /* panel base */
+    --dusk-2: #251c52;          /* elevated */
+    --plum:   #3d2456;          /* horizon glow */
+    --ink:    #f7f2e9;          /* warm paper text */
+    --ink-dim: rgba(247, 242, 233, 0.55);
+    --ink-faint: rgba(247, 242, 233, 0.32);
+    --gold:   #ffc85c;          /* lantern gold — primary accent */
+    --gold-deep: #ffb03a;
+    --coral:  #ff7a59;          /* ember */
+    --peri:   #9db8ff;          /* periwinkle */
+    --teal:   #59d6c1;
+    --line:   rgba(247, 242, 233, 0.09);
+    --panel:  rgba(26, 20, 64, 0.55);
+    --display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --body: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --serif: Georgia, "Times New Roman", serif;
+    --stub-h: 116px;            /* ticket stub height — notches align to this */
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body { height: 100%; }
+
+  body {
+    font-family: var(--body);
+    color: var(--ink);
+    background:
+      radial-gradient(120% 85% at 50% 112%, var(--plum) 0%, #221a4d 42%, var(--dusk-0) 82%);
+    background-attachment: fixed;
+    overflow: hidden;
+  }
+
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 4px; }
+
+  /* Particle canvas sits behind everything */
+  #fx {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* ---------- Layout ---------- */
+  .app {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 258px minmax(0, 1fr) 296px;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      "header header header"
+      "prizes stage  people";
+    gap: 18px;
+    height: 100vh;
+    padding: 18px 22px 22px;
+    max-width: 1600px;
+    margin: 0 auto;
+  }
+
+  /* ---------- Header ---------- */
+  .top {
+    grid-area: header;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand svg { display: block; }
+  .brand-name {
+    font-family: var(--display);
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  .brand-sub {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    color: var(--ink-dim);
+    margin-top: 2px;
+  }
+  .top-right { display: flex; align-items: center; gap: 10px; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--panel);
+    backdrop-filter: blur(10px);
+    font-size: 13px;
+    color: var(--ink-dim);
+    white-space: nowrap;
+  }
+  .pill strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .pill .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--teal);
+    box-shadow: 0 0 8px var(--teal);
+  }
+  #renderer-badge { font-size: 12px; }
+  #renderer-badge .dot { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+
+  /* ---------- Side panels ---------- */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    backdrop-filter: blur(14px);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .panel-head {
+    padding: 16px 18px 12px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .panel-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    color: var(--ink-dim);
+  }
+  .panel-count { font-size: 12px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+  .panel-body { padding: 10px; overflow-y: auto; min-height: 0; }
+  .panel-body::-webkit-scrollbar { width: 8px; }
+  .panel-body::-webkit-scrollbar-thumb { background: rgba(247,242,233,0.12); border-radius: 4px; }
+  .panel-body::-webkit-scrollbar-track { background: transparent; }
+
+  /* Prizes rail */
+  .prizes { grid-area: prizes; }
+  .prize-card {
+    width: 100%;
+    text-align: left;
+    font-family: var(--body);
+    color: var(--ink);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    padding: 12px 14px;
+    cursor: pointer;
+    display: block;
+    margin-bottom: 4px;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .prize-card:hover:not(:disabled) { background: rgba(247, 242, 233, 0.05); }
+  .prize-card[aria-pressed="true"] {
+    border-color: rgba(255, 200, 92, 0.55);
+    background: rgba(255, 200, 92, 0.08);
+    box-shadow: 0 0 24px rgba(255, 200, 92, 0.10);
+  }
+  .prize-card:disabled { cursor: default; }
+  .prize-card.won { opacity: 0.5; }
+  .prize-name { font-size: 14px; font-weight: 700; line-height: 1.3; }
+  .prize-meta { font-size: 12px; color: var(--ink-dim); margin-top: 3px; }
+  .prize-card.won .prize-meta { color: var(--teal); }
+
+  /* People rail: entrants + history stacked */
+  .people {
+    grid-area: people;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-height: 0;
+  }
+  .entrants { flex: 1.6; }
+  .history { flex: 1; }
+
+  .entrant {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border-left: 2px solid transparent;
+  }
+  .entrant-name { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .entrant-bg { font-size: 11.5px; color: var(--ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; }
+  .entrant.is-winner {
+    border-left-color: var(--gold);
+    background: rgba(255, 200, 92, 0.10);
+  }
+  .entrant.is-winner .entrant-name { color: var(--gold); }
+
+  .history-row {
+    padding: 9px 12px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+  .history-row + .history-row { border-top: 1px solid var(--line); }
+  .history-prize { color: var(--ink-dim); }
+  .history-winner { font-weight: 700; }
+  .history-time { float: right; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+
+  /* ---------- Center stage ---------- */
+  .stage {
+    grid-area: stage;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+  }
+
+  /* The ticket — signature element. Notches are cut with a mask so the
+     animated canvas shows through the holes. */
+  .ticket {
+    width: min(700px, 100%);
+    background: linear-gradient(168deg, rgba(37, 28, 82, 0.88), rgba(26, 20, 64, 0.82));
+    border: 1px solid rgba(255, 200, 92, 0.28);
+    border-radius: 22px;
+    backdrop-filter: blur(16px);
+    box-shadow: 0 30px 80px rgba(8, 6, 24, 0.55);
+    display: flex;
+    flex-direction: column;
+    mask-image:
+      radial-gradient(circle 15px at 0 calc(100% - var(--stub-h)), transparent 14px, #000 15px),
+      radial-gradient(circle 15px at 100% calc(100% - var(--stub-h)), transparent 14px, #000 15px);
+    mask-composite: intersect;
+    -webkit-mask-image:
+      radial-gradient(circle 15px at 0 calc(100% - var(--stub-h)), transparent 14px, #000 15px),
+      radial-gradient(circle 15px at 100% calc(100% - var(--stub-h)), transparent 14px, #000 15px);
+    -webkit-mask-composite: source-in;
+  }
+
+  .ticket-main {
+    flex: 1;
+    padding: 34px 44px 26px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    min-height: 330px;
+  }
+
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    color: var(--ink-dim);
+  }
+  .stage-prize {
+    font-family: var(--display);
+    font-size: clamp(20px, 2.4vw, 27px);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    margin-top: 2px;
+  }
+  .stage-prize-meta { font-size: 12.5px; color: var(--ink-faint); }
+
+  .name-window {
+    min-height: 150px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 14px 0 6px;
+  }
+
+  .idle-hint { font-size: 15px; color: var(--ink-dim); }
+  .idle-hint-sub { font-size: 13px; color: var(--ink-faint); }
+
+  .cycling-name {
+    font-family: var(--display);
+    font-size: clamp(36px, 5.4vw, 62px);
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    line-height: 1.05;
+    filter: blur(0px);
+  }
+  .cycling-name.fast { filter: blur(1.5px); opacity: 0.85; }
+
+  .winner-lead {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 17px;
+    color: var(--ink-dim);
+  }
+  .winner-name {
+    font-family: var(--display);
+    font-size: clamp(40px, 6vw, 72px);
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    line-height: 1.02;
+    text-wrap: balance;
+    color: var(--gold);
+    text-shadow: 0 0 44px rgba(255, 200, 92, 0.45);
+    animation: winner-pop 0.65s cubic-bezier(0.2, 1.4, 0.3, 1) both;
+  }
+  @keyframes winner-pop {
+    from { transform: scale(0.6); opacity: 0; }
+    to   { transform: scale(1);   opacity: 1; }
+  }
+  .winner-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 6px 16px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(16, 13, 38, 0.5);
+    font-size: 13.5px;
+    color: var(--ink-dim);
+  }
+  .winner-actions { display: flex; gap: 12px; justify-content: center; margin-top: 20px; }
+  .winner-note { font-size: 12px; color: var(--ink-faint); margin-top: 12px; }
+
+  .drawing-status {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    color: var(--ink-dim);
+    animation: breathe 1.2s ease-in-out infinite;
+  }
+  @keyframes breathe { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+
+  /* Ticket stub — below the perforation */
+  .ticket-stub {
+    height: var(--stub-h);
+    border-top: 2px dashed rgba(247, 242, 233, 0.22);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 0 34px;
+  }
+  .stub-left { font-size: 13px; color: var(--ink-dim); line-height: 1.5; }
+  .stub-left strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .stub-serial {
+    font-size: 10.5px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    font-family: var(--body);
+    font-weight: 800;
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+  }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { cursor: default; opacity: 0.45; }
+
+  .btn-draw {
+    font-size: 19px;
+    padding: 17px 46px;
+    color: #241a06;
+    background: linear-gradient(180deg, var(--gold), var(--gold-deep));
+    box-shadow: 0 10px 44px rgba(255, 200, 92, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  }
+  .btn-draw:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 14px 54px rgba(255, 200, 92, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  }
+
+  .btn-confirm {
+    font-size: 15px;
+    padding: 12px 30px;
+    color: #241a06;
+    background: linear-gradient(180deg, var(--gold), var(--gold-deep));
+    box-shadow: 0 6px 28px rgba(255, 200, 92, 0.3);
+  }
+  .btn-confirm:hover { transform: translateY(-1px); }
+
+  .btn-ghost {
+    font-size: 15px;
+    font-weight: 600;
+    padding: 12px 26px;
+    color: var(--ink);
+    background: transparent;
+    border: 1px solid rgba(247, 242, 233, 0.25);
+  }
+  .btn-ghost:hover { border-color: rgba(247, 242, 233, 0.5); background: rgba(247, 242, 233, 0.05); }
+
+  /* ---------- States ---------- */
+  [hidden] { display: none !important; }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px; height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 1080px) {
+    body { overflow: auto; }
+    .app {
+      height: auto;
+      min-height: 100vh;
+      grid-template-columns: 1fr;
+      grid-template-areas: "header" "stage" "prizes" "people";
+    }
+    .people { flex-direction: row; }
+    .entrants, .history { flex: 1; max-height: 320px; }
+  }
+  @media (max-width: 640px) {
+    .people { flex-direction: column; }
+    .ticket-main { padding: 26px 22px 20px; }
+    .ticket-stub { flex-direction: column; justify-content: center; gap: 8px; padding: 12px; height: auto; min-height: var(--stub-h); }
+    .stub-serial { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .winner-name { animation: none; }
+    .drawing-status { animation: none; }
+    .btn { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<div class="app">
+
+  <!-- ============ Header ============ -->
+  <header class="top">
+    <div class="brand">
+      <svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <rect x="4" y="10" width="32" height="20" rx="4" fill="none" stroke="#ffc85c" stroke-width="2"/>
+        <path d="M4 20 a3 3 0 0 0 0 0.01 M4 18.5 a2.5 2.5 0 0 1 0 3" stroke="none"/>
+        <circle cx="4" cy="20" r="3.4" fill="#100d26" stroke="#ffc85c" stroke-width="2"/>
+        <circle cx="36" cy="20" r="3.4" fill="#100d26" stroke="#ffc85c" stroke-width="2"/>
+        <line x1="26" y1="12" x2="26" y2="28" stroke="#ffc85c" stroke-width="2" stroke-dasharray="2.5 3"/>
+      </svg>
+      <div>
+        <div class="brand-name">FaithTech Summer Raffle</div>
+        <div class="brand-sub">Summer Social · Aug 19</div>
+      </div>
+    </div>
+    <div class="top-right">
+      <span class="pill" id="renderer-badge" title="Rendering engine powering the animation">
+        <span class="dot"></span><span id="renderer-label">Starting…</span>
+      </span>
+      <span class="pill"><span class="dot"></span><strong id="pool-count">0</strong>&nbsp;in the drum</span>
+    </div>
+  </header>
+
+  <!-- ============ Prizes rail ============ -->
+  <aside class="panel prizes" aria-label="Prizes">
+    <div class="panel-head">
+      <span class="panel-title">Tonight's prizes</span>
+      <span class="panel-count" id="prizes-left"></span>
+    </div>
+    <div class="panel-body" id="prize-list"></div>
+  </aside>
+
+  <!-- ============ Center stage ============ -->
+  <main class="stage">
+    <section class="ticket" aria-label="Draw a name">
+      <div class="ticket-main">
+        <div>
+          <div class="eyebrow" id="stage-eyebrow">Now drawing for</div>
+          <h1 class="stage-prize" id="stage-prize-name"></h1>
+          <div class="stage-prize-meta" id="stage-prize-meta"></div>
+        </div>
+
+        <div class="name-window">
+          <!-- idle -->
+          <div id="view-idle">
+            <div class="idle-hint">Ready when you are.</div>
+            <div class="idle-hint-sub">Press <b>Draw a name</b> to pick a winner from the drum.</div>
+          </div>
+          <!-- drawing -->
+          <div id="view-drawing" hidden>
+            <div class="cycling-name" id="cycling-name">&nbsp;</div>
+            <div class="drawing-status">Drawing</div>
+          </div>
+          <!-- winner -->
+          <div id="view-winner" hidden>
+            <div class="winner-lead">And the winner is…</div>
+            <div class="winner-name" id="winner-name"></div>
+            <div><span class="winner-chip" id="winner-chip"></span></div>
+            <div class="winner-actions">
+              <button class="btn btn-confirm" id="btn-confirm">Confirm winner</button>
+              <button class="btn btn-ghost" id="btn-redraw">Draw again</button>
+            </div>
+            <div class="winner-note">Draw again removes this name from the drum.</div>
+          </div>
+          <!-- done -->
+          <div id="view-done" hidden>
+            <div class="winner-lead">That's a wrap.</div>
+            <div class="idle-hint" style="margin-top:6px">Every prize has found a home. Thanks for a great evening!</div>
+          </div>
+        </div>
+
+        <div class="visually-hidden" role="status" aria-live="polite" id="live-region"></div>
+      </div>
+
+      <div class="ticket-stub">
+        <div class="stub-left">
+          <strong id="stub-count">0</strong> tickets in the drum<br>
+          <span class="stub-serial">Admit one · № 001984</span>
+        </div>
+        <button class="btn btn-draw" id="btn-draw">Draw a name</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ People rail ============ -->
+  <aside class="people">
+    <section class="panel entrants" aria-label="Entrants">
+      <div class="panel-head">
+        <span class="panel-title">In the drum</span>
+        <span class="panel-count" id="entrant-count"></span>
+      </div>
+      <div class="panel-body" id="entrant-list"></div>
+    </section>
+    <section class="panel history" aria-label="Draw history">
+      <div class="panel-head">
+        <span class="panel-title">Already won</span>
+        <span class="panel-count" id="history-count"></span>
+      </div>
+      <div class="panel-body" id="history-list"></div>
+    </section>
+  </aside>
+
+</div>
+
+<script type="module">
+/* =====================================================================
+   Mock data
+   ===================================================================== */
+const attendees = [
+  ["Amara Osei", "Software Engineer"],
+  ["David Chen", "Product Manager"],
+  ["Priya Sharma", "UX Designer"],
+  ["Marcus Bell", "Data Analyst"],
+  ["Grace Adeyemi", "Nonprofit Director"],
+  ["Sam Whitfield", "CS Student"],
+  ["Hannah Cho", "Frontend Developer"],
+  ["Josh Ramirez", "Youth Pastor"],
+  ["Naomi Fischer", "QA Engineer"],
+  ["Caleb Nguyen", "DevOps Engineer"],
+  ["Ruth Okafor", "Nurse Practitioner"],
+  ["Ethan Kim", "Mobile Developer"],
+  ["Leah Thompson", "Graphic Designer"],
+  ["Isaiah Grant", "Cloud Architect"],
+  ["Mia Castillo", "Marketing Coordinator"],
+  ["Andre Boateng", "Cybersecurity Analyst"],
+  ["Sarah Lindqvist", "Teacher"],
+  ["Tobias Meyer", "Backend Developer"],
+  ["Deborah Anand", "Research Scientist"],
+  ["Levi Morrison", "Worship Leader"],
+  ["Chloe Park", "Data Scientist"],
+  ["Gabriel Santos", "IT Support Specialist"],
+  ["Abigail Mensah", "Accountant"],
+  ["Nathan Reyes", "Game Developer"],
+  ["Esther Volkov", "Technical Writer"],
+].map(([name, background]) => ({ name, background }));
+
+const prizes = [
+  { id: "p1", name: "Sony WH-1000XM5 Headphones", meta: "Grand prize", wonBy: null, time: null, seq: 0 },
+  { id: "p2", name: "Raspberry Pi 5 Starter Kit", meta: "Tinkerer's dream", wonBy: null, time: null, seq: 0 },
+  { id: "p3", name: "Keychron K2 Mechanical Keyboard", meta: "Clack responsibly", wonBy: null, time: null, seq: 0 },
+  { id: "p4", name: "$50 Local Coffee Gift Card", meta: "Fuel for shipping", wonBy: "Rebecca Ortiz", time: "7:26 PM", seq: 2 },
+  { id: "p5", name: "FaithTech Sticker & Swag Pack", meta: "Door prize", wonBy: "Jordan Lee", time: "7:12 PM", seq: 1 },
+];
+let drawSeq = 2;
+
+const state = {
+  phase: "idle",                 // idle | drawing | winner | done
+  pool: [...attendees],
+  selectedPrizeId: "p1",
+  winner: null,
+  reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+};
+
+const params = new URLSearchParams(location.search);
+
+/* =====================================================================
+   DOM refs + rendering
+   ===================================================================== */
+const $ = (id) => document.getElementById(id);
+const els = {
+  poolCount: $("pool-count"), stubCount: $("stub-count"),
+  prizeList: $("prize-list"), prizesLeft: $("prizes-left"),
+  entrantList: $("entrant-list"), entrantCount: $("entrant-count"),
+  historyList: $("history-list"), historyCount: $("history-count"),
+  stageEyebrow: $("stage-eyebrow"), stagePrizeName: $("stage-prize-name"), stagePrizeMeta: $("stage-prize-meta"),
+  viewIdle: $("view-idle"), viewDrawing: $("view-drawing"), viewWinner: $("view-winner"), viewDone: $("view-done"),
+  cyclingName: $("cycling-name"), winnerName: $("winner-name"), winnerChip: $("winner-chip"),
+  btnDraw: $("btn-draw"), btnConfirm: $("btn-confirm"), btnRedraw: $("btn-redraw"),
+  liveRegion: $("live-region"),
+  rendererLabel: $("renderer-label"),
+};
+
+const selectedPrize = () => prizes.find((p) => p.id === state.selectedPrizeId);
+const remainingPrizes = () => prizes.filter((p) => !p.wonBy);
+
+function nowLabel() {
+  return new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+function renderPrizes() {
+  els.prizeList.innerHTML = "";
+  for (const prize of prizes) {
+    const card = document.createElement("button");
+    card.className = "prize-card" + (prize.wonBy ? " won" : "");
+    card.setAttribute("aria-pressed", String(prize.id === state.selectedPrizeId && !prize.wonBy));
+    card.disabled = Boolean(prize.wonBy) || state.phase === "drawing";
+    card.innerHTML = `
+      <div class="prize-name">${prize.name}</div>
+      <div class="prize-meta">${prize.wonBy ? `Won by ${prize.wonBy} · ${prize.time}` : prize.meta}</div>`;
+    card.addEventListener("click", () => {
+      if (state.phase === "drawing") return;
+      state.selectedPrizeId = prize.id;
+      if (state.phase === "winner") setPhase("idle");
+      renderAll();
+    });
+    els.prizeList.appendChild(card);
+  }
+  els.prizesLeft.textContent = `${remainingPrizes().length} left`;
+}
+
+function renderEntrants() {
+  els.entrantList.innerHTML = "";
+  for (const person of state.pool) {
+    const row = document.createElement("div");
+    row.className = "entrant" + (state.winner === person && state.phase === "winner" ? " is-winner" : "");
+    row.dataset.name = person.name;
+    row.innerHTML = `
+      <span class="entrant-name">${person.name}</span>
+      <span class="entrant-bg">${person.background}</span>`;
+    els.entrantList.appendChild(row);
+  }
+  els.entrantCount.textContent = String(state.pool.length);
+  els.poolCount.textContent = String(state.pool.length);
+  els.stubCount.textContent = String(state.pool.length);
+}
+
+function renderHistory() {
+  const won = prizes.filter((p) => p.wonBy)
+    .sort((a, b) => b.seq - a.seq);
+  els.historyList.innerHTML = "";
+  for (const prize of won) {
+    const row = document.createElement("div");
+    row.className = "history-row";
+    row.innerHTML = `
+      <span class="history-time">${prize.time}</span>
+      <span class="history-winner">${prize.wonBy}</span><br>
+      <span class="history-prize">${prize.name}</span>`;
+    els.historyList.appendChild(row);
+  }
+  els.historyCount.textContent = String(won.length);
+}
+
+function renderStage() {
+  const prize = selectedPrize();
+  const done = remainingPrizes().length === 0;
+  els.viewIdle.hidden = state.phase !== "idle" || done;
+  els.viewDrawing.hidden = state.phase !== "drawing";
+  els.viewWinner.hidden = state.phase !== "winner";
+  els.viewDone.hidden = !done || state.phase === "winner";
+
+  if (done && state.phase !== "winner") {
+    els.stageEyebrow.textContent = "Tonight's raffle";
+    els.stagePrizeName.textContent = "All prizes drawn";
+    els.stagePrizeMeta.textContent = "";
+  } else {
+    els.stageEyebrow.textContent = "Now drawing for";
+    els.stagePrizeName.textContent = prize.name;
+    els.stagePrizeMeta.textContent = `${prize.meta} · prize ${prizes.indexOf(prize) + 1} of ${prizes.length}`;
+  }
+
+  els.btnDraw.disabled = state.phase !== "idle" || done || state.pool.length === 0;
+  els.btnDraw.textContent = done ? "All prizes drawn" : state.phase === "drawing" ? "Drawing…" : "Draw a name";
+}
+
+function renderAll() {
+  renderPrizes();
+  renderEntrants();
+  renderHistory();
+  renderStage();
+}
+
+function setPhase(phase) {
+  state.phase = phase;
+  renderAll();
+}
+
+/* =====================================================================
+   Draw flow
+   ===================================================================== */
+function pickWinner() {
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  return state.pool[buf[0] % state.pool.length];
+}
+
+function startDraw() {
+  if (state.phase !== "idle" || state.pool.length === 0 || !selectedPrize() || selectedPrize().wonBy) return;
+  state.winner = pickWinner();
+  setPhase("drawing");
+  fx.setMode(1);
+
+  if (state.reducedMotion) {
+    els.cyclingName.textContent = "…";
+    setTimeout(reveal, 450);
+    return;
+  }
+
+  // Slot-machine cycle: fast at first, decelerating over DURATION.
+  const DURATION = 3300;
+  const start = performance.now();
+  let nextTick = 0;
+  function tick(now) {
+    const t = Math.min((now - start) / DURATION, 1);
+    if (t >= 1) { reveal(); return; }
+    if (now >= nextTick) {
+      const interval = 50 + 300 * t * t;   // ease-in interval growth = decelerating reel
+      nextTick = now + interval;
+      const other = state.pool[Math.floor(Math.random() * state.pool.length)];
+      els.cyclingName.textContent = other.name;
+      els.cyclingName.classList.toggle("fast", interval < 120);
+    }
+    if (state.phase === "drawing") requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
+function reveal() {
+  const w = state.winner;
+  els.winnerName.textContent = w.name;
+  els.winnerChip.textContent = w.background;
+  els.liveRegion.textContent = `Winner: ${w.name}, ${w.background}`;
+  setPhase("winner");
+  fx.setMode(0);
+  if (!state.reducedMotion) fx.burst();
+  const row = els.entrantList.querySelector(`[data-name="${CSS.escape(w.name)}"]`);
+  row?.scrollIntoView({ block: "nearest", behavior: state.reducedMotion ? "auto" : "smooth" });
+}
+
+function confirmWinner() {
+  const prize = selectedPrize();
+  prize.wonBy = state.winner.name;
+  prize.time = nowLabel();
+  prize.seq = ++drawSeq;
+  state.pool = state.pool.filter((p) => p !== state.winner);
+  state.winner = null;
+  const next = remainingPrizes()[0];
+  if (next) state.selectedPrizeId = next.id;
+  setPhase("idle");
+}
+
+function redraw() {
+  // Winner isn't present — pull their ticket and spin again.
+  state.pool = state.pool.filter((p) => p !== state.winner);
+  state.winner = null;
+  setPhase("idle");
+  if (state.pool.length > 0) startDraw();
+}
+
+els.btnDraw.addEventListener("click", startDraw);
+els.btnConfirm.addEventListener("click", confirmWinner);
+els.btnRedraw.addEventListener("click", redraw);
+
+/* =====================================================================
+   Particle FX — WebGPU with Canvas 2D fallback.
+   Ambient fireflies while idle, an energized swirl while drawing,
+   and a confetti-cannon burst on reveal.
+   ===================================================================== */
+const canvas = $("fx");
+
+const WGSL_COMMON = /* wgsl */ `
+struct Particle {
+  pos: vec2f,
+  vel: vec2f,
+  rot: f32,
+  angVel: f32,
+  size: f32,
+  life: f32,
+  maxLife: f32,
+  seed: f32,
+  colorIdx: f32,
+  shape: f32
+}
+
+struct Params {
+  dt: f32,
+  time: f32,
+  mode: f32,
+  aspect: f32,
+  burstTime: f32,
+  count: f32,
+  pad0: f32,
+  pad1: f32
+}
+`;
+
+const WGSL_SIM = WGSL_COMMON + /* wgsl */ `
+@group(0) @binding(0) var<storage, read_write> particles: array<Particle>;
+@group(0) @binding(1) var<uniform> P: Params;
+
+fn hash(n: f32) -> f32 {
+  return fract(sin(n * 127.1 + 311.7) * 43758.5453);
+}
+
+@compute @workgroup_size(64)
+fn simulate(@builtin(global_invocation_id) gid: vec3u) {
+  let i = gid.x;
+  if (f32(i) >= P.count) { return; }
+  var p = particles[i];
+  let t = P.time;
+
+  if (p.life <= 0.0) {
+    let sinceBurst = t - P.burstTime;
+    let h1 = hash(f32(i) * 1.13 + t);
+    let h2 = hash(f32(i) * 2.31 + t + 17.0);
+    let h3 = hash(f32(i) * 3.71 + t + 41.0);
+    let h4 = hash(f32(i) * 5.17 + t + 73.0);
+
+    if (P.burstTime > 0.0 && sinceBurst < 0.4 && h1 < 0.25) {
+      // Confetti cannon: volleys from the two bottom corners, aimed up and inward.
+      let side = select(-1.0, 1.0, h4 > 0.5);
+      p.pos = vec2f(side * P.aspect * 0.92, -1.05);
+      let ang = 1.5708 - side * (0.35 + 0.55 * h2);
+      let spd = 1.7 + 1.7 * h3;
+      p.vel = vec2f(cos(ang) * spd, sin(ang) * spd);
+      p.rot = h2 * 6.28318;
+      p.angVel = (h3 - 0.5) * 14.0;
+      p.size = 0.009 + 0.013 * h3;
+      p.maxLife = 2.6 + 2.0 * h1 * 4.0;
+      p.life = p.maxLife;
+      p.colorIdx = min(floor(h4 * 5.0), 4.0);
+      p.shape = 1.0;
+      particles[i] = p;
+      return;
+    }
+
+    // Fireflies live in the first slots only, so the ambient layer stays sparse.
+    if (i < 160u && h1 < 0.02) {
+      p.pos = vec2f((h2 * 2.0 - 1.0) * P.aspect, -1.1 + 0.35 * h3);
+      p.vel = vec2f(0.0, 0.05 + 0.09 * h3);
+      p.rot = 0.0;
+      p.angVel = 0.0;
+      p.size = 0.0045 + 0.0055 * h4;
+      p.maxLife = 6.0 + 6.0 * h2;
+      p.life = p.maxLife;
+      p.colorIdx = select(0.0, 3.0, h4 > 0.82);
+      p.shape = 0.0;
+      particles[i] = p;
+    }
+    return;
+  }
+
+  if (p.shape > 0.5) {
+    // Confetti: gravity, drag, flutter, spin decay.
+    p.vel.y = p.vel.y - 1.1 * P.dt;
+    p.vel = p.vel * (1.0 - 1.4 * P.dt);
+    p.vel.x = p.vel.x + sin(t * 6.0 + p.seed * 40.0) * 0.3 * P.dt;
+    p.angVel = p.angVel * (1.0 - 0.6 * P.dt);
+  } else {
+    // Firefly: lazy sway upward; while drawing, swirl in toward the ticket.
+    p.vel.x = sin(t * 0.7 + p.seed * 20.0) * 0.06;
+    if (P.mode >= 1.0) {
+      let toCenter = -p.pos;
+      p.vel = p.vel + toCenter * 0.4 * P.dt + vec2f(-toCenter.y, toCenter.x) * 0.7 * P.dt;
+    }
+    p.vel.y = clamp(p.vel.y, -0.45, 0.5);
+  }
+
+  p.pos = p.pos + p.vel * P.dt;
+  p.rot = p.rot + p.angVel * P.dt;
+  p.life = p.life - P.dt;
+  if (p.pos.y < -1.25 || abs(p.pos.x) > P.aspect + 0.3) { p.life = -1.0; }
+  particles[i] = p;
+}
+`;
+
+const WGSL_DRAW = WGSL_COMMON + /* wgsl */ `
+@group(0) @binding(0) var<storage, read> particles: array<Particle>;
+@group(0) @binding(1) var<uniform> P: Params;
+
+struct VSOut {
+  @builtin(position) clip: vec4f,
+  @location(0) uv: vec2f,
+  @location(1) color: vec4f,
+  @location(2) shape: f32
+}
+
+const PALETTE = array<vec3f, 5>(
+  vec3f(1.000, 0.784, 0.361),   // lantern gold
+  vec3f(1.000, 0.478, 0.349),   // ember coral
+  vec3f(0.616, 0.722, 1.000),   // periwinkle
+  vec3f(0.969, 0.949, 0.914),   // cream
+  vec3f(0.349, 0.839, 0.757)    // teal
+);
+
+@vertex
+fn vmain(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VSOut {
+  var out: VSOut;
+  let p = particles[ii];
+  if (p.life <= 0.0) {
+    out.clip = vec4f(4.0, 4.0, 0.0, 1.0);
+    out.color = vec4f(0.0);
+    out.uv = vec2f(0.0);
+    out.shape = 0.0;
+    return out;
+  }
+
+  let corner = vec2f(f32(vi & 1u) * 2.0 - 1.0, f32(vi >> 1u) * 2.0 - 1.0);
+  out.uv = corner;
+  out.shape = p.shape;
+
+  var sz = vec2f(p.size, p.size);
+  if (p.shape > 0.5) {
+    // Tumbling squash fakes the 3D flip of a falling confetto.
+    sz.y = p.size * (0.25 + 0.75 * abs(sin(p.rot * 1.7 + p.seed * 10.0)));
+    sz.x = p.size * 0.85;
+  } else {
+    sz = vec2f(p.size * 3.2, p.size * 3.2);  // glow halo larger than the core
+  }
+
+  let c = cos(p.rot);
+  let s = sin(p.rot);
+  let offset = vec2f(
+    corner.x * sz.x * c - corner.y * sz.y * s,
+    corner.x * sz.x * s + corner.y * sz.y * c
+  );
+  let world = p.pos + offset;
+  out.clip = vec4f(world.x / P.aspect, world.y, 0.0, 1.0);
+
+  var pal = PALETTE;
+  let col = pal[u32(p.colorIdx)];
+  var a = clamp(p.life / max(p.maxLife * 0.3, 0.001), 0.0, 1.0);
+  a = a * clamp((p.maxLife - p.life) / 0.12, 0.0, 1.0);
+  if (p.shape < 0.5) {
+    a = a * (0.30 + 0.70 * (0.5 + 0.5 * sin(P.time * 2.2 + p.seed * 60.0))) * 0.9;
+  } else {
+    a = min(a, 0.95);
+  }
+  out.color = vec4f(col, a);
+  return out;
+}
+
+@fragment
+fn fmain(in: VSOut) -> @location(0) vec4f {
+  var a = in.color.a;
+  if (in.shape < 0.5) {
+    let d = length(in.uv);
+    let core = smoothstep(0.35, 0.05, d);
+    let glow = smoothstep(1.0, 0.1, d) * 0.35;
+    a = a * (core + glow);
+  } else {
+    a = a * (0.78 + 0.22 * (1.0 - abs(in.uv.y)));
+  }
+  return vec4f(in.color.rgb * a, a);  // premultiplied
+}
+`;
+
+const FLOATS_PER_PARTICLE = 12;
+
+async function initWebGPU() {
+  if (!navigator.gpu || params.has("fallback")) return null;
+  try {
+    const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter) return null;
+    const device = await adapter.requestDevice();
+    device.onuncapturederror = (e) => console.error("WebGPU:", e.error.message);
+    const format = navigator.gpu.getPreferredCanvasFormat();
+
+    // Compile shaders before claiming the canvas context, so a failure
+    // still leaves the canvas free for the 2D fallback.
+    const simModule = device.createShaderModule({ code: WGSL_SIM });
+    const drawModule = device.createShaderModule({ code: WGSL_DRAW });
+    for (const module of [simModule, drawModule]) {
+      const info = await module.getCompilationInfo();
+      if (info.messages.some((m) => m.type === "error")) {
+        info.messages.forEach((m) => console.error("WGSL:", m.message, "line", m.lineNum));
+        return null;
+      }
+    }
+
+    const ctx = canvas.getContext("webgpu");
+    ctx.configure({ device, format, alphaMode: "premultiplied" });
+
+    const COUNT = 4096;
+    const init = new Float32Array(COUNT * FLOATS_PER_PARTICLE);
+    for (let i = 0; i < COUNT; i++) {
+      init[i * FLOATS_PER_PARTICLE + 7] = -1;               // life: start dead
+      init[i * FLOATS_PER_PARTICLE + 9] = Math.random();    // seed
+    }
+    const particleBuf = device.createBuffer({
+      size: init.byteLength,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    });
+    device.queue.writeBuffer(particleBuf, 0, init);
+
+    const paramBuf = device.createBuffer({
+      size: 32,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+
+    const computePipeline = device.createComputePipeline({
+      layout: "auto",
+      compute: { module: simModule, entryPoint: "simulate" },
+    });
+    const renderPipeline = device.createRenderPipeline({
+      layout: "auto",
+      vertex: { module: drawModule, entryPoint: "vmain" },
+      fragment: {
+        module: drawModule,
+        entryPoint: "fmain",
+        targets: [{
+          format,
+          blend: {
+            color: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
+            alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
+          },
+        }],
+      },
+      primitive: { topology: "triangle-strip" },
+    });
+
+    const computeBind = device.createBindGroup({
+      layout: computePipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: particleBuf } },
+        { binding: 1, resource: { buffer: paramBuf } },
+      ],
+    });
+    const renderBind = device.createBindGroup({
+      layout: renderPipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: particleBuf } },
+        { binding: 1, resource: { buffer: paramBuf } },
+      ],
+    });
+
+    let mode = 0;
+    let burstTime = 0;
+    let last = performance.now();
+    const t0 = last;
+    let running = true;
+
+    device.lost.then((info) => {
+      if (running) {
+        console.warn("WebGPU device lost:", info.message);
+        running = false;
+        fxSettled = false;   // allow the 2D fallback to take over mid-session
+        startCanvas2D();
+      }
+    });
+
+    function frame(now) {
+      if (!running) return;
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      const time = (now - t0) / 1000;
+
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+      const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      const aspect = w / h;
+
+      device.queue.writeBuffer(paramBuf, 0,
+        new Float32Array([dt, time, mode, aspect, burstTime, COUNT, 0, 0]));
+
+      const encoder = device.createCommandEncoder();
+      const cpass = encoder.beginComputePass();
+      cpass.setPipeline(computePipeline);
+      cpass.setBindGroup(0, computeBind);
+      cpass.dispatchWorkgroups(Math.ceil(COUNT / 64));
+      cpass.end();
+
+      const rpass = encoder.beginRenderPass({
+        colorAttachments: [{
+          view: ctx.getCurrentTexture().createView(),
+          clearValue: { r: 0, g: 0, b: 0, a: 0 },
+          loadOp: "clear",
+          storeOp: "store",
+        }],
+      });
+      rpass.setPipeline(renderPipeline);
+      rpass.setBindGroup(0, renderBind);
+      rpass.draw(4, COUNT);
+      rpass.end();
+      device.queue.submit([encoder.finish()]);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+
+    return {
+      kind: `WebGPU · ${COUNT.toLocaleString()} particles`,
+      setMode: (m) => { mode = m; },
+      burst: () => { burstTime = (performance.now() - t0) / 1000; },
+    };
+  } catch (err) {
+    console.warn("WebGPU unavailable, falling back to Canvas 2D:", err);
+    return null;
+  }
+}
+
+/* ---------- Canvas 2D fallback: same choreography, fewer particles ---------- */
+function initCanvas2D() {
+  let cv = canvas;
+  let ctx = cv.getContext("2d");
+  if (!ctx) {
+    // The canvas was already claimed as a "webgpu" context (e.g. device lost
+    // mid-session) — swap in a fresh canvas for the 2D path.
+    cv = canvas.cloneNode(false);
+    canvas.replaceWith(cv);
+    ctx = cv.getContext("2d");
+  }
+  const COLORS = ["#ffc85c", "#ff7a59", "#9db8ff", "#f7f2e9", "#59d6c1"];
+  const fireflies = [];
+  const confetti = [];
+  let mode = 0;
+  let last = performance.now();
+  const t0 = last;
+
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    const time = (now - t0) / 1000;
+
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.floor(cv.clientWidth * dpr));
+    const h = Math.max(1, Math.floor(cv.clientHeight * dpr));
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    const aspect = w / h;
+    ctx.clearRect(0, 0, w, h);
+
+    // World coords match the GPU path: x in [-aspect, aspect], y in [-1, 1].
+    const px = (x) => (x / aspect * 0.5 + 0.5) * w;
+    const py = (y) => (1 - (y * 0.5 + 0.5)) * h;
+
+    if (fireflies.length < 90 && Math.random() < 0.35) {
+      fireflies.push({
+        x: (Math.random() * 2 - 1) * aspect, y: -1.1 + Math.random() * 0.35,
+        vx: 0, vy: 0.05 + Math.random() * 0.09,
+        size: 0.005 + Math.random() * 0.005,
+        life: 6 + Math.random() * 6, maxLife: 12,
+        seed: Math.random() * 100,
+        color: Math.random() > 0.82 ? "#f7f2e9" : "#ffc85c",
+      });
+    }
+    for (let i = fireflies.length - 1; i >= 0; i--) {
+      const f = fireflies[i];
+      f.vx = Math.sin(time * 0.7 + f.seed) * 0.06;
+      if (mode >= 1) {
+        f.vx += -f.x * 0.4 * dt + -(-f.y) * 0.7 * dt;
+        f.vy += -f.y * 0.4 * dt + (-f.x) * 0.7 * dt;
+        f.vy = Math.min(Math.max(f.vy, -0.45), 0.5);
+      }
+      f.x += f.vx * dt; f.y += f.vy * dt; f.life -= dt;
+      if (f.life <= 0 || f.y > 1.25) { fireflies.splice(i, 1); continue; }
+      const pulse = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(time * 2.2 + f.seed * 3));
+      const r = f.size * h;
+      const g = ctx.createRadialGradient(px(f.x), py(f.y), 0, px(f.x), py(f.y), r * 3);
+      g.addColorStop(0, f.color);
+      g.addColorStop(1, "transparent");
+      ctx.globalAlpha = pulse * 0.8;
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(px(f.x), py(f.y), r * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    for (let i = confetti.length - 1; i >= 0; i--) {
+      const c = confetti[i];
+      c.vy -= 1.1 * dt;
+      c.vx *= 1 - 1.4 * dt; c.vy *= 1 - 1.4 * dt;
+      c.vx += Math.sin(time * 6 + c.seed) * 0.3 * dt;
+      c.x += c.vx * dt; c.y += c.vy * dt;
+      c.rot += c.angVel * dt;
+      c.life -= dt;
+      if (c.life <= 0 || c.y < -1.25) { confetti.splice(i, 1); continue; }
+      const fade = Math.min(c.life / (c.maxLife * 0.3), 1);
+      const s = c.size * h;
+      ctx.save();
+      ctx.translate(px(c.x), py(c.y));
+      ctx.rotate(c.rot);
+      ctx.globalAlpha = fade * 0.95;
+      ctx.fillStyle = c.color;
+      const squash = 0.25 + 0.75 * Math.abs(Math.sin(c.rot * 1.7 + c.seed));
+      ctx.fillRect(-s * 0.85, -s * squash, s * 1.7, s * squash * 2);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  return {
+    kind: "Canvas 2D · fallback",
+    setMode: (m) => { mode = m; },
+    burst: () => {
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      const aspect = Math.max(1, cv.clientWidth * dpr) / Math.max(1, cv.clientHeight * dpr);
+      for (let i = 0; i < 320; i++) {
+        const side = Math.random() > 0.5 ? 1 : -1;
+        const ang = Math.PI / 2 - side * (0.35 + Math.random() * 0.55);
+        const spd = 1.7 + Math.random() * 1.7;
+        const maxLife = 2.6 + Math.random() * 2;
+        confetti.push({
+          x: side * aspect * 0.92, y: -1.05,
+          vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+          rot: Math.random() * Math.PI * 2,
+          angVel: (Math.random() - 0.5) * 14,
+          size: 0.009 + Math.random() * 0.013,
+          life: maxLife, maxLife,
+          seed: Math.random() * 40,
+          color: COLORS[Math.floor(Math.random() * COLORS.length)],
+        });
+      }
+    },
+  };
+}
+
+/* ---------- FX bootstrap ---------- */
+let fx = { setMode() {}, burst() {} };
+let fxReadyResolve;
+const fxReady = new Promise((r) => { fxReadyResolve = r; });
+let fxSettled = false;
+
+function startCanvas2D() {
+  if (fxSettled) return;
+  fxSettled = true;
+  fx = initCanvas2D();
+  els.rendererLabel.textContent = fx.kind;
+  fxReadyResolve();
+}
+
+async function startFX() {
+  if (state.reducedMotion) {
+    els.rendererLabel.textContent = "Motion reduced";
+    fxReadyResolve();
+    return;
+  }
+  // If GPU init stalls (driver hiccup, headless, etc.), the show must go on.
+  const guard = setTimeout(startCanvas2D, 4000);
+  const gpu = await initWebGPU().catch((err) => {
+    console.warn("WebGPU init failed:", err);
+    return null;
+  });
+  clearTimeout(guard);
+  if (fxSettled) return;   // guard already switched us to Canvas 2D
+  if (gpu) {
+    fxSettled = true;
+    fx = gpu;
+    els.rendererLabel.textContent = gpu.kind;
+    fxReadyResolve();
+  } else {
+    startCanvas2D();
+  }
+}
+
+/* =====================================================================
+   Boot
+   ===================================================================== */
+renderAll();
+startFX();   // don't block the UI on GPU init — fx no-ops until ready
+
+// Demo hooks so specific states can be screenshotted:
+//   ?demo=draw    auto-starts a draw
+//   ?demo=winner  jumps straight to the winner reveal
+//   ?fallback     forces the Canvas 2D renderer
+const demo = params.get("demo");
+if (demo) {
+  fxReady.then(() => setTimeout(() => {
+    if (demo === "draw") startDraw();
+    if (demo === "winner") {
+      state.winner = pickWinner();
+      reveal();
+    }
+  }, 400));
+}
+</script>
+</body>
+</html>

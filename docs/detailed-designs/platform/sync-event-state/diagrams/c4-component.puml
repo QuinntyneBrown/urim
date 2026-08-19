@@ -1,0 +1,32 @@
+@startuml
+!include <C4/C4_Component>
+LAYOUT_WITH_LEGEND()
+title Components — Sync event state
+
+Container_Boundary(spa, "Raffle SPA") {
+  Component(admin, "AdminPage", "React route", "Applies prize and winner events")
+  Component(draw, "DrawPage", "React route", "Applies pool, prize, and winner events")
+  Component(hook, "useEventHub", "React hook", "Subscribes to hub events; auto-reconnects; triggers refetch on reconnect (L2-019)")
+  Component(client, "apiClient", "fetch wrapper", "Refetches authoritative state after reconnect")
+}
+Container_Boundary(api, "Raffle API") {
+  Component(hub, "EventHub", "SignalR hub", "Manages connections and the organizers group")
+  Component(hubctx, "IHubContext<EventHub>", "SignalR service", "Publish channel used by the endpoint groups")
+  Component(prizeEp, "PrizeEndpoints", "Minimal API group", "Publishes prizeChanged (L2-018)")
+  Component(drawEp, "DrawEndpoints", "Minimal API group", "Publishes winnerConfirmed and attendeeAbsent (L2-018)")
+  Component(attendeeEp, "AttendeeEndpoints", "Minimal API group", "Publishes attendeeJoined and entrantCountChanged")
+}
+
+Rel(admin, hook, "Subscribes through")
+Rel(draw, hook, "Subscribes through")
+Rel(hook, hub, "Connects and rejoins the organizers group", "WebSocket")
+Rel(hub, hook, "Pushes organizer events; payloads carry no phone numbers (L2-022)")
+Rel(hook, client, "Triggers refetch on reconnect (L2-019)")
+Rel(client, attendeeEp, "Refetches /api/pool", "JSON/HTTPS")
+Rel(client, prizeEp, "Refetches /api/prizes", "JSON/HTTPS")
+Rel(client, drawEp, "Refetches /api/draws", "JSON/HTTPS")
+Rel(prizeEp, hubctx, "Publishes prizeChanged")
+Rel(drawEp, hubctx, "Publishes winnerConfirmed, attendeeAbsent")
+Rel(attendeeEp, hubctx, "Publishes attendeeJoined, entrantCountChanged")
+Rel(hubctx, hub, "Sends to the organizers group")
+@enduml

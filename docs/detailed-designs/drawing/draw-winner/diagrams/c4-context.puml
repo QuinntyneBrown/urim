@@ -1,0 +1,12 @@
+@startuml
+!include <C4/C4_Context>
+LAYOUT_WITH_LEGEND()
+title System Context — Draw a winner
+
+Person(organizer, "Organizer", "Volunteer or emcee who runs draws from the /draw stage view")
+Person(attendee, "Attendee", "Joins the raffle from a phone by scanning a QR code")
+System(raffle, "FaithTech Raffle", "Single web application: React SPA, ASP.NET Core API, SignalR hub, SQL Server database")
+
+Rel(organizer, raffle, "Selects a prize and draws a candidate using", "HTTPS")
+Rel(attendee, raffle, "Enters the drum through", "HTTPS")
+@enduml

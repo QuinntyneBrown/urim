@@ -1,0 +1,90 @@
+@startuml
+' --- shared skin header ---
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontName Arial
+skinparam ArrowColor #344054
+skinparam class {
+  BorderColor #344054
+  FontColor #101828
+  BackgroundColor #F9FAFB
+}
+' --------------------------
+title Class structure — Draw a winner
+
+package "Raffle API" {
+  enum AttendeeStatus {
+    Active
+    Absent
+    Winner
+  }
+  class Attendee {
+    +Guid Id
+    +string Name
+    +string PhoneNumber
+    +string Background
+    +DateTimeOffset JoinedAt
+    +AttendeeStatus Status
+  }
+  class Prize {
+    +Guid Id
+    +string Name
+    +string? Description
+    +DateTimeOffset CreatedAt
+  }
+  class WinnerSelector {
+    +{static} Pick(pool: IReadOnlyList<Attendee>): Attendee
+  }
+  class DrawEndpoints {
+    +{static} Draw(prizeId: Guid, db: RaffleDbContext): IResult
+  }
+  class DrawCandidate {
+    +Guid Id
+    +string Name
+    +string Background
+  }
+  class RaffleDbContext {
+    +DbSet<Attendee> Attendees
+    +DbSet<Prize> Prizes
+    +DbSet<Draw> Draws
+  }
+}
+
+package "Raffle SPA" {
+  enum DrawPhase {
+    idle
+    drawing
+    winner
+  }
+  class DrawStage {
+    +phase: DrawPhase
+    +startDraw(): void
+    +reveal(candidate: DrawCandidate): void
+  }
+  interface FxRenderer {
+    +kind: string
+    +setMode(mode: number): void
+    +burst(): void
+  }
+  class WebGpuFx {
+    +setMode(mode: number): void
+    +burst(): void
+  }
+  class Canvas2dFx {
+    +setMode(mode: number): void
+    +burst(): void
+  }
+}
+
+DrawEndpoints --> RaffleDbContext : queries pool
+DrawEndpoints ..> WinnerSelector : calls Pick
+DrawEndpoints ..> DrawCandidate : returns
+WinnerSelector ..> Attendee : selects from
+Attendee --> AttendeeStatus : has
+DrawStage --> DrawPhase : has
+DrawStage ..> FxRenderer : drives
+DrawStage ..> DrawCandidate : renders
+WebGpuFx ..|> FxRenderer
+Canvas2dFx ..|> FxRenderer
+@enduml

@@ -1,0 +1,66 @@
+@startuml
+' --- shared skin header ---
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontName Arial
+skinparam ArrowColor #344054
+skinparam class {
+  BorderColor #344054
+  FontColor #101828
+  BackgroundColor #F9FAFB
+}
+' --------------------------
+title Class structure — Sync event state
+
+class EventHub {
+  +JoinOrganizers(pin: string): Task<bool>
+  +OnDisconnectedAsync(exception: Exception?): Task
+}
+
+interface "IHubContext<EventHub>" as IHubContextEventHub {
+  +Clients: IHubClients
+  +Groups: IGroupManager
+}
+
+class PrizeEndpoints {
+  +{static} Map(app: IEndpointRouteBuilder): void
+}
+class DrawEndpoints {
+  +{static} Map(app: IEndpointRouteBuilder): void
+}
+class AttendeeEndpoints {
+  +{static} Map(app: IEndpointRouteBuilder): void
+}
+
+class useEventHub <<React hook>> {
+  -connection: HubConnection
+  +status: HubStatus
+  +useEventHub(handlers: HandlerMap, refetch: () => void): HubStatus
+}
+
+enum HubStatus {
+  Connected
+  Reconnecting
+  Disconnected
+}
+
+class apiClient <<module>> {
+  +get<T>(path: string): Promise<T>
+}
+
+class AdminPage <<React route>> {
+}
+class DrawPage <<React route>> {
+}
+
+PrizeEndpoints ..> IHubContextEventHub : publishes prizeChanged (L2-018)
+DrawEndpoints ..> IHubContextEventHub : publishes winnerConfirmed, attendeeAbsent (L2-018)
+AttendeeEndpoints ..> IHubContextEventHub : publishes attendeeJoined, entrantCountChanged
+IHubContextEventHub ..> EventHub : sends to organizers group
+AdminPage --> useEventHub : subscribes via
+DrawPage --> useEventHub : subscribes via
+useEventHub ..> apiClient : refetch on reconnect (L2-019)
+useEventHub --> HubStatus : exposes
+useEventHub ..> EventHub : connects to /hub/events
+@enduml

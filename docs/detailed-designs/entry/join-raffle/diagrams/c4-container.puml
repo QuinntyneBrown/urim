@@ -1,0 +1,20 @@
+@startuml
+!include <C4/C4_Container>
+LAYOUT_WITH_LEGEND()
+title Containers — Join the raffle
+
+Person(attendee, "Attendee", "Joins from a personal phone via the event QR code")
+Person(organizer, "Organizer", "Watches the pool from /admin and /draw")
+
+System_Boundary(raffle, "FaithTech Raffle") {
+  Container(spa, "Raffle SPA", "React", "Entry, admin, and draw experiences; served by the Raffle API with fallback routing")
+  Container(api, "Raffle API", "ASP.NET Core", "Minimal API endpoints under /api and the EventHub SignalR hub at /hub/events")
+  ContainerDb(db, "Raffle database", "SQL Server", "Attendees, prizes, and draws; unique index on the normalized phone number")
+}
+
+Rel(attendee, spa, "Opens /join and submits an entry", "HTTPS")
+Rel(organizer, spa, "Watches the pool on /admin and /draw", "HTTPS")
+Rel(spa, api, "POST /api/attendees, GET /api/count", "JSON/HTTPS")
+Rel(api, spa, "entrantCountChanged, attendeeJoined", "SignalR")
+Rel(api, db, "Reads and writes attendees", "EF Core")
+@enduml

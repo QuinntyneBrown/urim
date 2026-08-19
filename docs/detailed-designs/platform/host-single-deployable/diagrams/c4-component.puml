@@ -1,0 +1,31 @@
+@startuml
+!include <C4/C4_Component>
+LAYOUT_WITH_LEGEND()
+title Components — Host a single deployable (Program composition)
+
+Container_Boundary(api, "Raffle API") {
+  Component(program, "Program", "ASP.NET Core entry point", "Composes middleware, maps routes, applies migrations at startup")
+  Component(statics, "Static file middleware", "ASP.NET Core built-in", "Serves the SPA production build from wwwroot")
+  Component(fallback, "SPA fallback route", "MapFallbackToFile", "Returns index.html for /join, /admin, /draw deep links (L2-001)")
+  Component(attendeeEp, "AttendeeEndpoints", "Minimal API group", "Join, pool, and attendee administration under /api")
+  Component(prizeEp, "PrizeEndpoints", "Minimal API group", "Prize CRUD under /api/prizes")
+  Component(drawEp, "DrawEndpoints", "Minimal API group", "Draw, award, and history under /api")
+  Component(pinEp, "PinEndpoints", "Minimal API group", "PIN verification at /api/pin/verify")
+  Component(hub, "EventHub", "SignalR hub", "Server push at /hub/events")
+  Component(ctx, "RaffleDbContext", "EF Core DbContext", "Attendees, Prizes, Draws; source of migrations (L2-002)")
+}
+ComponentDb(db, "Raffle database", "SQL Server", "Persists event state")
+
+Rel(program, statics, "Registers")
+Rel(program, fallback, "Maps last, after /api and /hub/events")
+Rel(program, attendeeEp, "Maps")
+Rel(program, prizeEp, "Maps")
+Rel(program, drawEp, "Maps")
+Rel(program, pinEp, "Maps")
+Rel(program, hub, "Maps at /hub/events")
+Rel(program, ctx, "Applies pending migrations at startup (L2-002)")
+Rel(attendeeEp, ctx, "Reads and writes")
+Rel(prizeEp, ctx, "Reads and writes")
+Rel(drawEp, ctx, "Reads and writes")
+Rel(ctx, db, "SQL", "EF Core")
+@enduml

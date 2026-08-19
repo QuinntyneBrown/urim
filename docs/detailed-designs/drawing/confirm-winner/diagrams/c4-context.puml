@@ -1,0 +1,12 @@
+@startuml
+!include <C4/C4_Context>
+LAYOUT_WITH_LEGEND()
+title System Context — Confirm a winner
+
+Person(organizer, "Organizer", "Confirms the revealed candidate from the /draw stage view")
+Person(attendee, "Attendee", "Raffle entrant; becomes a winner when confirmed")
+System(raffle, "FaithTech Raffle", "Single web application: React SPA, ASP.NET Core API, SignalR hub, SQL Server database")
+
+Rel(organizer, raffle, "Confirms winners using", "HTTPS")
+Rel(attendee, raffle, "Holds an entry in")
+@enduml

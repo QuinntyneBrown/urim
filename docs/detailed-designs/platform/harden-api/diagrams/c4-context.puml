@@ -1,0 +1,12 @@
+@startuml
+!include <C4/C4_Context>
+LAYOUT_WITH_LEGEND()
+title System Context — Harden the API
+
+Person(attendee, "Attendee", "Submits entry data from a phone")
+Person(organizer, "Organizer", "Reads attendee data on the PIN-gated admin surface")
+System(raffle, "FaithTech Raffle", "Validates every request server-side, answers errors as RFC 7807 ProblemDetails, and confines phone numbers to the admin surface")
+
+Rel(attendee, raffle, "Sends entry requests to", "HTTPS")
+Rel(organizer, raffle, "Reads the attendee list (the only phone-bearing surface) from", "HTTPS")
+@enduml

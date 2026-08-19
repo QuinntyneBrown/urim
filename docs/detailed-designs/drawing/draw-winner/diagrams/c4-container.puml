@@ -1,0 +1,16 @@
+@startuml
+!include <C4/C4_Container>
+LAYOUT_WITH_LEGEND()
+title Containers — Draw a winner
+
+Person(organizer, "Organizer", "Runs draws from /draw")
+System_Boundary(raffle, "FaithTech Raffle") {
+  Container(spa, "Raffle SPA", "React", "Join, admin, and draw experiences; the draw stage lives here")
+  Container(api, "Raffle API", "ASP.NET Core", "Minimal API endpoints under /api; EventHub SignalR hub at /hub/events; serves the SPA build with fallback routing")
+  ContainerDb(db, "Raffle database", "SQL Server", "Attendees, Prizes, and Draws via EF Core")
+}
+Rel(organizer, spa, "Uses /draw on", "HTTPS")
+Rel(spa, api, "Requests draws from", "JSON/HTTPS with X-Event-Pin")
+Rel(api, spa, "Pushes entrant and event updates to", "SignalR")
+Rel(api, db, "Reads and writes", "EF Core")
+@enduml

@@ -1,0 +1,58 @@
+@startuml
+title UML sequence behaviour — Confirm a winner
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam defaultFontName Arial
+skinparam ArrowColor #344054
+actor "Organizer" as organizer
+box "Frontend — Raffle SPA" #E0F2FE
+  participant "DrawStage" as stage
+  participant "DrawHistory" as history
+  participant "useEventHub" as hubhook
+  participant "apiClient" as client
+end box
+box "Backend — Raffle API" #D1FADF
+  participant "PinEndpointFilter" as pin
+  participant "DrawEndpoints" as endpoints
+  participant "EventHub" as hub
+end box
+box "Backend — Application and Domain" #ECFDF3
+  participant "Draw" as draw
+  participant "Attendee" as attendee
+end box
+box "Backend — Infrastructure" #FFF4E5
+  participant "RaffleDbContext" as ctx
+  database "Raffle database" as db
+end box
+
+organizer -> stage : Press "Confirm winner"
+stage -> client : Send the award for the revealed candidate
+client -> pin : POST /api/prizes/{id}/award with attendeeId and X-Event-Pin
+pin -> endpoints : Forward the validated request
+endpoints -> ctx : Load the prize and the candidate attendee
+ctx -> db : SELECT
+db --> ctx : Rows
+ctx --> endpoints : Current state
+endpoints -> draw : Create Draw(PrizeId, AttendeeId, ConfirmedAt) (L2-014)
+endpoints -> attendee : Set Status = Winner, leaving the drum (L2-014)
+endpoints -> ctx : SaveChanges in one unit of work
+ctx -> db : INSERT Draw and UPDATE Attendee
+alt Unique index on Draws.PrizeId is violated (prize already won)
+  db --> ctx : Constraint violation
+  ctx --> endpoints : DbUpdateException
+  endpoints --> client : 409 ProblemDetails (L2-029)
+  client --> stage : Error result
+  stage --> organizer : Show the prize-already-won state
+else Commit succeeds
+  db --> ctx : Commit
+  ctx --> endpoints : Saved
+  endpoints -> hub : Publish winnerConfirmed to the organizers group
+  hub --> hubhook : winnerConfirmed event
+  hubhook -> history : Prepend the draw entry, most recent first (L2-016)
+  endpoints --> client : 200 confirmation
+  client --> stage : Confirmed
+  stage -> stage : Auto-select the next unwon prize and return to idle (L2-014)
+  stage --> organizer : Idle stage for the next prize
+end
+@enduml

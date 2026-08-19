@@ -1,0 +1,13 @@
+@startuml
+!include <C4/C4_Context>
+LAYOUT_WITH_LEGEND()
+title System Context — Join the raffle
+
+Person(attendee, "Attendee", "Joins the raffle from a personal phone by scanning the event QR code")
+Person(organizer, "Organizer", "Volunteer or emcee watching the pool from /admin and /draw")
+System(raffle, "FaithTech Raffle", "Single-deployable web application that runs the event raffle")
+
+Rel(attendee, raffle, "Joins the raffle using", "HTTPS via /join")
+Rel(organizer, raffle, "Watches the entrant pool using", "HTTPS")
+Rel(raffle, organizer, "Pushes new entrants and counts to", "SignalR")
+@enduml

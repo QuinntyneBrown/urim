@@ -1,0 +1,70 @@
+@startuml
+title UML sequence behaviour — Submit an entry
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam defaultFontName Arial
+skinparam ArrowColor #344054
+skinparam rectangle {
+  BorderColor #344054
+  FontColor #101828
+}
+skinparam package {
+  BorderColor #667085
+  FontColor #101828
+  BackgroundColor #F9FAFB
+}
+actor "Attendee" as attendee
+box "Frontend — Raffle SPA" #E0F2FE
+  participant "JoinForm" as form
+  participant "JoinConfirmation" as confirm
+  participant "apiClient" as client
+end box
+box "Backend — Raffle API" #D1FADF
+  participant "AttendeeEndpoints" as endpoints
+  participant "EventHub" as hub
+end box
+box "Backend — Application and Domain" #ECFDF3
+  participant "PhoneNumber" as phone
+  participant "Attendee entity" as entity
+end box
+box "Backend — Infrastructure" #FFF4E5
+  participant "RaffleDbContext" as ctx
+  database "Raffle database" as db
+end box
+
+attendee -> form : Submit name, phone, background
+form -> form : Trim and validate fields client-side (L2-003)
+form -> client : Build typed entry request
+client -> endpoints : POST /api/attendees (JSON/HTTPS)
+endpoints -> phone : Normalize(phone)
+phone --> endpoints : Normalized digits
+endpoints -> endpoints : Apply L2-003 server-side validation
+alt fields valid and phone not yet entered
+  endpoints -> entity : Construct Attendee (Status Active, JoinedAt now)
+  entity --> endpoints : New entity
+  endpoints -> ctx : Add attendee and save changes
+  ctx -> db : INSERT (unique index on PhoneNumber, L2-029)
+  db --> ctx : Row committed
+  ctx --> endpoints : Save result
+  endpoints -> hub : Publish entrantCountChanged(count) to all clients (L2-017)
+  endpoints -> hub : Publish attendeeJoined(name, background) to organizers (L2-017)
+  endpoints --> client : 201 Created
+  client --> form : Typed success
+  form -> confirm : Show confirmation with name and count (L2-005)
+  confirm --> attendee : In-the-drum confirmation
+  hub --> confirm : entrantCountChanged(count) on later joins (L2-005, L2-017)
+else server-side validation failure (L2-003)
+  endpoints --> client : 400 ProblemDetails naming each invalid field
+  client --> form : Typed validation error
+  form --> attendee : Inline per-field messages
+else duplicate normalized phone (L2-004)
+  endpoints -> ctx : Add attendee and save changes
+  ctx -> db : INSERT
+  db --> ctx : Unique index violation (L2-029)
+  ctx --> endpoints : DbUpdateException
+  endpoints --> client : 409 ProblemDetails
+  client --> form : Duplicate entry result
+  form --> attendee : Already-in-the-drum state (L2-004)
+end
+@enduml

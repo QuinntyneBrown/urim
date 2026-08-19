@@ -1,0 +1,85 @@
+@startuml
+' --- shared skin header ---
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontName Arial
+skinparam ArrowColor #344054
+skinparam class {
+  BorderColor #344054
+  FontColor #101828
+  BackgroundColor #F9FAFB
+}
+' --------------------------
+title Class structure — Confirm a winner
+
+package "Raffle API" {
+  enum AttendeeStatus {
+    Active
+    Absent
+    Winner
+  }
+  class Attendee {
+    +Guid Id
+    +string Name
+    +string PhoneNumber
+    +string Background
+    +DateTimeOffset JoinedAt
+    +AttendeeStatus Status
+  }
+  class Prize {
+    +Guid Id
+    +string Name
+    +string? Description
+    +DateTimeOffset CreatedAt
+  }
+  class Draw {
+    +Guid Id
+    +Guid PrizeId
+    +Guid AttendeeId
+    +DateTimeOffset ConfirmedAt
+  }
+  class AwardRequest {
+    +Guid AttendeeId
+  }
+  class DrawEndpoints {
+    +{static} Award(prizeId: Guid, request: AwardRequest, db: RaffleDbContext, hub: IHubContext<EventHub>): IResult
+    +{static} GetDraws(db: RaffleDbContext): IResult
+  }
+  class EventHub {
+  }
+  class RaffleDbContext {
+    +DbSet<Attendee> Attendees
+    +DbSet<Prize> Prizes
+    +DbSet<Draw> Draws
+  }
+}
+
+package "Raffle SPA" {
+  class DrawStage {
+    +confirmWinner(): void
+  }
+  class DrawHistoryEntry {
+    +prizeName: string
+    +winnerName: string
+    +confirmedAt: string
+  }
+  class DrawHistory {
+    +entries: DrawHistoryEntry[]
+  }
+}
+
+note right of Draw
+  Unique index on PrizeId enforces
+  one award per prize (L2-029)
+end note
+
+DrawEndpoints ..> AwardRequest : accepts
+DrawEndpoints --> RaffleDbContext : saves in one unit of work
+DrawEndpoints ..> EventHub : broadcasts via IHubContext
+Draw --> "1" Prize : awards
+Draw --> "1" Attendee : names winner
+Attendee --> AttendeeStatus : has
+DrawHistory --> "*" DrawHistoryEntry : renders
+DrawStage ..> DrawEndpoints : POST /api/prizes/{id}/award
+@enduml

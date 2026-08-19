@@ -1,0 +1,18 @@
+@startuml
+!include <C4/C4_Container>
+LAYOUT_WITH_LEGEND()
+title Containers — Host a single deployable
+
+Person(attendee, "Attendee", "Joins from a phone")
+Person(organizer, "Organizer", "Uses /admin and /draw")
+System_Boundary(raffle, "FaithTech Raffle") {
+  Container(spa, "Raffle SPA", "React", "Production build served as static files; client-side routes /join, /admin, /draw")
+  Container(api, "Raffle API", "ASP.NET Core", "Minimal API endpoints under /api, EventHub at /hub/events, static files and SPA fallback — one process")
+  ContainerDb(db, "Raffle database", "SQL Server", "Attendees, Prizes, and Draws; schema owned by EF Core migrations")
+}
+Rel(attendee, spa, "Uses", "HTTPS")
+Rel(organizer, spa, "Uses", "HTTPS")
+Rel(spa, api, "Calls /api and connects to /hub/events", "JSON/HTTPS + WebSocket")
+Rel(api, spa, "Serves the production build of", "static files")
+Rel(api, db, "Reads and writes", "EF Core")
+@enduml

@@ -1,0 +1,33 @@
+@startuml
+!include <C4/C4_Component>
+LAYOUT_WITH_LEGEND()
+title Components — Confirm a winner
+
+Person(organizer, "Organizer", "Confirms winners on /draw")
+
+Container_Boundary(spa, "Raffle SPA") {
+  Component(stage, "DrawStage", "React component", "Offers Confirm winner; auto-selects the next unwon prize")
+  Component(history, "DrawHistory", "React component", "Lists completed draws, most recent first")
+  Component(prizerail, "PrizeRail", "React component", "Marks the prize as won")
+  Component(apiclient, "apiClient", "TypeScript module", "Typed fetch helpers; adds the X-Event-Pin header")
+  Component(hubhook, "useEventHub", "React hook", "Subscribes to EventHub events")
+}
+Container_Boundary(api, "Raffle API") {
+  Component(pin, "PinEndpointFilter", "Endpoint filter", "Validates X-Event-Pin with a fixed-time comparison")
+  Component(endpoints, "DrawEndpoints", "Minimal API endpoint group", "POST /api/prizes/{id}/award; GET /api/draws")
+  Component(hub, "EventHub", "SignalR hub", "Pushes winnerConfirmed to the organizers group")
+  Component(dbctx, "RaffleDbContext", "EF Core DbContext", "Direct data access; no repository layer")
+}
+ComponentDb(db, "Raffle database", "SQL Server", "Unique index on Draws.PrizeId")
+
+Rel(organizer, stage, "Confirms the revealed candidate")
+Rel(stage, apiclient, "Sends the award request")
+Rel(apiclient, pin, "POST /api/prizes/{id}/award", "JSON/HTTPS")
+Rel(pin, endpoints, "Forwards the validated request")
+Rel(endpoints, dbctx, "Inserts the Draw row; sets attendee status Winner")
+Rel(dbctx, db, "Writes in one unit of work", "EF Core")
+Rel(endpoints, hub, "Publishes winnerConfirmed via IHubContext")
+Rel(hub, hubhook, "Pushes events to", "SignalR")
+Rel(hubhook, history, "Prepends the confirmed draw")
+Rel(hubhook, prizerail, "Marks the prize as won")
+@enduml

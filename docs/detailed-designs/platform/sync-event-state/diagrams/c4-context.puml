@@ -1,0 +1,11 @@
+@startuml
+!include <C4/C4_Context>
+LAYOUT_WITH_LEGEND()
+title System Context — Sync event state
+
+Person(organizer, "Organizer", "Watches /admin and /draw stay current without refresh")
+System(raffle, "FaithTech Raffle", "Pushes state changes to connected clients through the EventHub and serves authoritative state for resync")
+
+Rel(organizer, raffle, "Mutates event state via", "JSON/HTTPS")
+Rel(raffle, organizer, "Pushes organizer events to", "SignalR over WebSocket")
+@enduml

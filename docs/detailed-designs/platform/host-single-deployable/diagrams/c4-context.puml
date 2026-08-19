@@ -1,0 +1,14 @@
+@startuml
+!include <C4/C4_Context>
+LAYOUT_WITH_LEGEND()
+title System Context — Host a single deployable
+
+Person(attendee, "Attendee", "Joins the raffle from a phone by scanning the event QR code")
+Person(organizer, "Organizer", "Runs the event from /admin and /draw")
+System(raffle, "FaithTech Raffle", "One deployable: React SPA, REST API under /api, and EventHub at /hub/events in a single process")
+SystemDb(db, "Raffle database", "SQL Server; stores attendees, prizes, and draws")
+
+Rel(attendee, raffle, "Joins via /join", "HTTPS")
+Rel(organizer, raffle, "Administers and draws via /admin and /draw", "HTTPS")
+Rel(raffle, db, "Reads and writes", "EF Core")
+@enduml

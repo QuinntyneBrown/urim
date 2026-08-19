@@ -1,0 +1,48 @@
+@startuml
+title UML sequence behaviour — Reconnect and resync
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam defaultFontName Arial
+skinparam ArrowColor #344054
+skinparam rectangle {
+  BorderColor #344054
+  FontColor #101828
+}
+skinparam package {
+  BorderColor #667085
+  FontColor #101828
+  BackgroundColor #F9FAFB
+}
+actor "Organizer" as organizer
+box "Frontend — Raffle SPA" #E0F2FE
+  participant "DrawPage" as page
+  participant "useEventHub" as hook
+  participant "apiClient" as client
+end box
+box "Backend — Raffle API" #D1FADF
+  participant "EventHub" as hub
+  participant "Endpoint groups" as ep
+end box
+box "Backend — Infrastructure" #FFF4E5
+  participant "RaffleDbContext" as ctx
+  database "Raffle database" as db
+end box
+hook -> hook : Connection loss detected
+hook --> page : Status Reconnecting
+page --> organizer : Reconnecting indicator shown — L2-019
+hook -> hub : Automatic reconnect attempts — L2-019
+hub --> hook : Connection restored
+hook -> hub : JoinOrganizers(pin) to rejoin the organizers group
+hub --> hook : Group rejoined
+hook -> page : Reconnected; run refetch callback
+page -> client : Refetch pool, prizes, and history
+client -> ep : GET /api/pool, /api/prizes, /api/draws with X-Event-Pin
+ep -> ctx : Query current state
+ctx -> db : SELECT
+db --> ctx : Rows
+ctx --> ep : Entities
+ep --> client : 200 authoritative state; missed events cannot cause drift — L2-019
+client --> page : Fresh state applied
+page --> organizer : View matches the server; indicator cleared
+@enduml

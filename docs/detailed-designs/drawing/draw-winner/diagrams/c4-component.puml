@@ -1,0 +1,41 @@
+@startuml
+!include <C4/C4_Component>
+LAYOUT_WITH_LEGEND()
+title Components — Draw a winner
+
+Person(organizer, "Organizer", "Runs draws from /draw")
+
+Container_Boundary(spa, "Raffle SPA") {
+  Component(drawpage, "DrawPage", "React route component", "Composes the /draw experience behind the PIN gate")
+  Component(prizerail, "PrizeRail", "React component", "Lists prizes; marks won prizes; selects the stage prize")
+  Component(stage, "DrawStage", "React component", "Owns the idle, drawing, and winner states on the ticket-shaped stage")
+  Component(pool, "EntrantPool", "React component", "Shows drum names and backgrounds with a live count")
+  Component(history, "DrawHistory", "React component", "Lists completed draws, most recent first")
+  Component(fx, "WebGpuFx / Canvas2dFx", "fx module", "Particle celebration; Canvas 2D fallback when WebGPU is absent or slow to start")
+  Component(apiclient, "apiClient", "TypeScript module", "Typed fetch helpers; adds the X-Event-Pin header")
+  Component(hubhook, "useEventHub", "React hook", "Subscribes to EventHub events")
+}
+Container_Boundary(api, "Raffle API") {
+  Component(pin, "PinEndpointFilter", "Endpoint filter", "Validates X-Event-Pin with a fixed-time comparison")
+  Component(endpoints, "DrawEndpoints", "Minimal API endpoint group", "POST /api/prizes/{id}/draw returns a candidate")
+  Component(selector, "WinnerSelector", "Static class", "CSPRNG pick over attendees with status Active")
+  Component(hub, "EventHub", "SignalR hub", "Pushes entrantCountChanged and organizer events")
+  Component(dbctx, "RaffleDbContext", "EF Core DbContext", "Direct data access; no repository layer")
+}
+ComponentDb(db, "Raffle database", "SQL Server", "Attendee and prize state")
+
+Rel(organizer, drawpage, "Uses")
+Rel(drawpage, prizerail, "Composes")
+Rel(drawpage, stage, "Composes")
+Rel(drawpage, pool, "Composes")
+Rel(drawpage, history, "Composes")
+Rel(stage, fx, "Sets modes and fires the burst")
+Rel(stage, apiclient, "Requests a draw")
+Rel(hubhook, pool, "Feeds live entrant updates")
+Rel(apiclient, pin, "POST /api/prizes/{id}/draw", "JSON/HTTPS")
+Rel(pin, endpoints, "Forwards the validated request")
+Rel(endpoints, selector, "Picks the candidate")
+Rel(endpoints, dbctx, "Queries the prize and the eligible pool")
+Rel(hub, hubhook, "Pushes events to", "SignalR")
+Rel(dbctx, db, "Reads", "EF Core")
+@enduml

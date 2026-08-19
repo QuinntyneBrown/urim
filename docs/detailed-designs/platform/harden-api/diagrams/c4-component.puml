@@ -1,0 +1,27 @@
+@startuml
+!include <C4/C4_Component>
+LAYOUT_WITH_LEGEND()
+title Components — Harden the API
+
+Container_Boundary(api, "Raffle API") {
+  Component(bodyLimit, "Request body limit", "Kestrel MaxRequestBodySize", "Rejects request bodies over 10 KB before processing (L2-027)")
+  Component(exhandler, "Exception handler", "ASP.NET Core middleware", "Maps unhandled exceptions to a generic 500 ProblemDetails (L2-023)")
+  Component(attendeeEp, "AttendeeEndpoints", "Minimal API group", "Validates entry fields; the admin list is the only phone-bearing response (L2-022)")
+  Component(prizeEp, "PrizeEndpoints", "Minimal API group", "Validates prize fields")
+  Component(drawEp, "DrawEndpoints", "Minimal API group", "Returns candidates and history without phone numbers (L2-022)")
+  Component(validation, "RequestValidation", "Static helper class", "Presence, length, and format checks (L2-027)")
+  Component(problems, "ProblemResults", "Static factory", "RFC 7807 ProblemDetails bodies for 400, 404, 409, and 500 (L2-023)")
+}
+ComponentDb(db, "Raffle database", "SQL Server", "Receives only validated values")
+
+Rel(bodyLimit, attendeeEp, "Forwards bodies within the limit")
+Rel(bodyLimit, prizeEp, "Forwards bodies within the limit")
+Rel(bodyLimit, drawEp, "Forwards bodies within the limit")
+Rel(attendeeEp, validation, "Validates requests with")
+Rel(prizeEp, validation, "Validates requests with")
+Rel(attendeeEp, problems, "Builds error responses with")
+Rel(prizeEp, problems, "Builds error responses with")
+Rel(drawEp, problems, "Builds error responses with")
+Rel(exhandler, problems, "Builds the generic 500 body with")
+Rel(attendeeEp, db, "Stores trimmed, validated values", "EF Core")
+@enduml

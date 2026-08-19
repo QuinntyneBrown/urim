@@ -1,0 +1,70 @@
+@startuml
+' --- shared skin header ---
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontName Arial
+skinparam ArrowColor #344054
+skinparam class {
+  BorderColor #344054
+  FontColor #101828
+  BackgroundColor #F9FAFB
+}
+' --------------------------
+title Class structure — Unlock organizer access
+
+class PinGate <<React component>> {
+  -unlocked: boolean
+  -error: string | null
+  +render(): ReactNode
+}
+
+class apiClient <<module>> {
+  +verifyPin(pin: string): Promise<void>
+  +get<T>(path: string): Promise<T>
+  +post<T>(path: string, body: unknown): Promise<T>
+  -pinHeaders(): HeadersInit
+}
+
+class PinEndpoints {
+  +{static} Map(app: IEndpointRouteBuilder): void
+}
+
+class PinEndpointFilter {
+  -_config: IConfiguration
+  +InvokeAsync(context: EndpointFilterInvocationContext, next: EndpointFilterDelegate): ValueTask<object?>
+}
+
+class PinAttemptLimiter {
+  -_failuresByIp: ConcurrentDictionary<string, List<DateTimeOffset>>
+  +IsThrottled(ip: string): bool
+  +RecordFailure(ip: string): void
+  +Reset(ip: string): void
+}
+
+class AttendeeEndpoints {
+  +{static} Map(app: IEndpointRouteBuilder): void
+}
+class PrizeEndpoints {
+  +{static} Map(app: IEndpointRouteBuilder): void
+}
+class DrawEndpoints {
+  +{static} Map(app: IEndpointRouteBuilder): void
+}
+
+PinGate ..> apiClient : verifies the PIN via
+apiClient ..> PinEndpoints : POST /api/pin/verify
+apiClient ..> PinEndpointFilter : X-Event-Pin on gated requests
+PinEndpoints --> PinAttemptLimiter : checks / records / resets
+AttendeeEndpoints ..> PinEndpointFilter : applies to organizer routes
+PrizeEndpoints ..> PinEndpointFilter : applies
+DrawEndpoints ..> PinEndpointFilter : applies
+
+note bottom of PinEndpointFilter
+  Compares with CryptographicOperations.FixedTimeEquals
+  against the configured PIN (L2-020)
+end note
+note bottom of PinAttemptLimiter
+  10 failures per IP in 5 minutes yields 429 (L2-021)
+end note
+@enduml

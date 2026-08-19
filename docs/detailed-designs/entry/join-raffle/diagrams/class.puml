@@ -1,0 +1,58 @@
+@startuml
+' --- shared skin header ---
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontName Arial
+skinparam ArrowColor #344054
+skinparam class {
+  BorderColor #344054
+  FontColor #101828
+  BackgroundColor #F9FAFB
+}
+' --------------------------
+title Class structure — Join the raffle
+
+enum AttendeeStatus {
+  Active
+  Absent
+  Winner
+}
+
+class Attendee {
+  +Guid Id
+  +string Name
+  +string PhoneNumber
+  +string Background
+  +DateTimeOffset JoinedAt
+  +AttendeeStatus Status
+}
+
+class PhoneNumber <<static>> {
+  {static} +Normalize(raw: string): string
+}
+
+class AttendeeEndpoints <<static>> {
+  {static} +MapAttendeeEndpoints(app: IEndpointRouteBuilder): void
+}
+
+class RaffleDbContext {
+  +DbSet<Attendee> Attendees
+  +SaveChangesAsync(): Task<int>
+}
+
+class EventHub {
+}
+
+note right of EventHub
+  Client-bound events (L2-017):
+  entrantCountChanged(count) — all clients
+  attendeeJoined(name, background) — organizers group
+end note
+
+AttendeeEndpoints ..> PhoneNumber : normalizes with
+AttendeeEndpoints --> RaffleDbContext : uses directly (L2-030)
+AttendeeEndpoints ..> EventHub : publishes via IHubContext
+RaffleDbContext "1" --> "*" Attendee : persists
+Attendee --> AttendeeStatus : has
+@enduml

@@ -1,0 +1,46 @@
+@startuml
+title UML sequence behaviour — Broadcast a winner confirmation
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam defaultFontName Arial
+skinparam ArrowColor #344054
+skinparam rectangle {
+  BorderColor #344054
+  FontColor #101828
+}
+skinparam package {
+  BorderColor #667085
+  FontColor #101828
+  BackgroundColor #F9FAFB
+}
+actor "Organizer (draw device)" as organizer
+box "Frontend — Raffle SPA" #E0F2FE
+  participant "DrawPage" as draw
+  participant "apiClient" as client
+  participant "AdminPage (second device)" as admin
+end box
+box "Backend — Raffle API" #D1FADF
+  participant "DrawEndpoints" as ep
+  participant "IHubContext<EventHub>" as hubctx
+  participant "EventHub" as hub
+end box
+box "Backend — Infrastructure" #FFF4E5
+  participant "RaffleDbContext" as ctx
+  database "Raffle database" as db
+end box
+organizer -> draw : Confirm winner
+draw -> client : award(prizeId, attendeeId)
+client -> ep : POST /api/prizes/{id}/award with X-Event-Pin
+ep -> ctx : Record draw; mark prize won; set attendee status Winner
+ctx -> db : INSERT Draw; UPDATE rows (unique index on Draw.PrizeId)
+db --> ctx : Commit
+ctx --> ep : Saved
+ep -> hubctx : Publish winnerConfirmed to the organizers group; no phone number in the payload — L2-022
+hubctx -> hub : Send to group connections
+hub --> admin : winnerConfirmed event
+admin -> admin : Show prize as won within 2 seconds — L2-018
+ep --> client : 200 confirmation result
+client --> draw : Confirmed
+draw --> organizer : History updated
+@enduml

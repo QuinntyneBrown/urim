@@ -1,0 +1,39 @@
+@startuml
+!include <C4/C4_Component>
+LAYOUT_WITH_LEGEND()
+title Components — Manage prizes
+
+Person(organizer, "Organizer", "Manages prizes from /admin")
+
+Container_Boundary(spa, "Raffle SPA") {
+  Component(pingate, "PinGate", "React component", "Blocks /admin until the event PIN is verified for the session")
+  Component(adminpage, "AdminPage", "React route", "Hosts the prize and attendee management panels")
+  Component(prizelist, "PrizeList", "React component", "Lists prizes with status; offers edit and delete")
+  Component(prizeform, "PrizeForm", "React component", "Creates a prize and edits an unwon prize")
+  Component(apiclient, "apiClient", "fetch wrapper", "Adds X-Event-Pin from sessionStorage")
+  Component(usehub, "useEventHub", "React hook", "Delivers prizeChanged to the admin views")
+}
+
+Container_Boundary(api, "Raffle API") {
+  Component(filter, "PinEndpointFilter", "Endpoint filter", "Constant-time validation of the X-Event-Pin header")
+  Component(endpoints, "PrizeEndpoints", "Minimal API endpoint group", "GET, POST, PUT, DELETE /api/prizes")
+  Component(dbcontext, "RaffleDbContext", "EF Core DbContext", "Direct data access; no repository layer (L2-030)")
+  Component(hub, "EventHub", "SignalR hub", "Broadcasts prizeChanged to the organizers group")
+}
+
+ComponentDb(db, "Raffle database", "SQL Server", "Prize and Draw rows; unique index on Draw.PrizeId")
+
+Rel(organizer, pingate, "Unlocks and uses /admin")
+Rel(pingate, adminpage, "Reveals after PIN verification")
+Rel(adminpage, prizelist, "Hosts")
+Rel(adminpage, prizeform, "Hosts")
+Rel(prizeform, apiclient, "Creates and updates prizes via")
+Rel(prizelist, apiclient, "Lists and deletes prizes via")
+Rel(apiclient, filter, "Calls /api/prizes with X-Event-Pin", "JSON/HTTPS")
+Rel(filter, endpoints, "Forwards PIN-validated requests to")
+Rel(endpoints, dbcontext, "Reads and writes prizes via")
+Rel(dbcontext, db, "SELECT, INSERT, UPDATE, DELETE", "SQL")
+Rel(endpoints, hub, "Publishes prizeChanged through", "IHubContext")
+Rel(hub, usehub, "prizeChanged", "SignalR")
+Rel(usehub, prizelist, "Refreshes")
+@enduml

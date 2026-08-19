@@ -1,0 +1,18 @@
+@startuml
+!include <C4/C4_Container>
+LAYOUT_WITH_LEGEND()
+title Containers — Manage prizes
+
+Person(organizer, "Organizer", "Manages prizes from a tablet on /admin")
+
+System_Boundary(raffle, "FaithTech Raffle") {
+  Container(spa, "Raffle SPA", "React", "Admin experience behind the PIN gate; served by the Raffle API with fallback routing")
+  Container(api, "Raffle API", "ASP.NET Core", "PIN-gated /api/prizes endpoints and the EventHub SignalR hub at /hub/events")
+  ContainerDb(db, "Raffle database", "SQL Server", "Prize and Draw rows; unique index on Draw.PrizeId")
+}
+
+Rel(organizer, spa, "Uses /admin", "HTTPS")
+Rel(spa, api, "GET, POST, PUT, DELETE /api/prizes with X-Event-Pin", "JSON/HTTPS")
+Rel(api, spa, "prizeChanged", "SignalR")
+Rel(api, db, "Reads and writes prizes and draws", "EF Core")
+@enduml

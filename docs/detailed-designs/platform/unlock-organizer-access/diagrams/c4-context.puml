@@ -1,0 +1,12 @@
+@startuml
+!include <C4/C4_Context>
+LAYOUT_WITH_LEGEND()
+title System Context — Unlock organizer access
+
+Person(organizer, "Organizer", "Enters the event PIN to reach /admin and /draw")
+Person(attendee, "Attendee", "Uses the public /join entry with no PIN")
+System(raffle, "FaithTech Raffle", "Validates the event PIN server-side and gates every organizer surface")
+
+Rel(organizer, raffle, "Unlocks and administers via", "HTTPS")
+Rel(attendee, raffle, "Joins without authentication via", "HTTPS")
+@enduml
