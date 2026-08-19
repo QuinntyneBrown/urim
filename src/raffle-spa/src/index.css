@@ -1,0 +1,33 @@
+/* Summer-dusk palette shared by all three experiences (from mocks/draw-name.html). */
+:root {
+  --dusk-0: #100d26;
+  --dusk-1: #1a1440;
+  --dusk-2: #251c52;
+  --plum: #3d2456;
+  --ink: #f7f2e9;
+  --ink-dim: rgba(247, 242, 233, 0.55);
+  --ink-faint: rgba(247, 242, 233, 0.32);
+  --gold: #ffc85c;
+  --gold-deep: #ffb03a;
+  --coral: #ff7a59;
+  --peri: #9db8ff;
+  --teal: #59d6c1;
+  --line: rgba(247, 242, 233, 0.09);
+  --panel: rgba(26, 20, 64, 0.55);
+  --display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --body: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --serif: Georgia, "Times New Roman", serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body, #root { min-height: 100%; }
+
+body {
+  font-family: var(--body);
+  color: var(--ink);
+  background: radial-gradient(120% 85% at 50% 112%, var(--plum) 0%, #221a4d 42%, var(--dusk-0) 82%);
+  background-attachment: fixed;
+}
+
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 4px; }

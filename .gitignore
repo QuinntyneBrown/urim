@@ -1,0 +1,17 @@
+# .NET build output
+bin/
+obj/
+out/
+
+# Rider / VS
+.idea/
+.vs/
+*.user
+
+# Test results
+TestResults/
+*.trx
+
+# Node (root-level, if any)
+node_modules/
+dist/
